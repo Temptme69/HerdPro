@@ -1,3 +1,5 @@
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -210,6 +212,68 @@
     input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: var(--primary);
+    }
+
+    /* Treatment Picker Rows */
+    .tx-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tx-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    .tx-row.checked {
+      border-color: var(--primary);
+      background: #f0fdf4;
+    }
+    .tx-check-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      text-transform: none;
+      font-size: 14px;
+      color: var(--text);
+      cursor: pointer;
+      flex: 1;
+    }
+    .tx-check-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--primary);
+    }
+    .tx-hint {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .tx-dose-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 118px;
+    }
+    .tx-dose-wrap input {
+      padding: 7px 8px;
+      font-size: 14px;
+      text-align: right;
+    }
+    .tx-unit {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      min-width: 24px;
     }
 
     .btn {
@@ -853,7 +917,7 @@
       <div style="margin-bottom:10px;">
         <label>Record Type</label>
         <select id="healthType" onchange="togglePregFields()">
-          <option value="Vaccine / Treatment">Vaccine / Treatment</option>
+          <option value="Vaccine / Treatment">Vaccine / Treatment (Multi-Select)</option>
           <option value="Preg Check">Preg Check</option>
           <option value="Weight">Weight Check</option>
         </select>
@@ -871,9 +935,25 @@
           </select>
         </div>
       </div>
+
+      <!-- Multi-treatment picker with dosage -->
+      <div id="singleTxPickerWrap" style="margin-bottom:10px;">
+        <label>Select Treatments & Enter Dosage (mL)</label>
+        <div id="singleTxList" class="tx-list"></div>
+        <div class="row" style="margin-top:6px;">
+          <div class="col">
+            <input type="text" id="singleCustomTxName" placeholder="Other treatment name (optional)" />
+          </div>
+          <div class="tx-dose-wrap">
+            <input type="number" step="0.1" id="singleCustomTxDose" placeholder="Dose" />
+            <span class="tx-unit">mL</span>
+          </div>
+        </div>
+      </div>
+
       <div style="margin-bottom:10px;">
-        <label>Product / Details / Weight</label>
-        <input type="text" id="healthDetail" placeholder="e.g. Triangle 10 + Vision 7, or 60 days bred" />
+        <label id="healthDetailLabel">Notes / Route / Serial # (Optional)</label>
+        <input type="text" id="healthDetail" placeholder="e.g. Sub-Q neck, IV, lot #, or weight" />
       </div>
       <div id="dueDateCol" style="margin-bottom:12px;display:none;">
         <label>Estimated Due Date (Optional)</label>
@@ -907,8 +987,8 @@
       </div>
       <div style="margin-bottom:10px;">
         <label>Action Type</label>
-        <select id="bulkHealthType">
-          <option value="Vaccine / Treatment">Vaccine / Treatment</option>
+        <select id="bulkHealthType" onchange="toggleBulkTxPicker()">
+          <option value="Vaccine / Treatment">Vaccine / Treatment (Multi-Select)</option>
           <option value="Preg Check - Bred">Preg Check - Mark Bred</option>
           <option value="Preg Check - Open">Preg Check - Mark Open</option>
         </select>
@@ -917,9 +997,25 @@
         <label>Date</label>
         <input type="date" id="bulkHealthDate" />
       </div>
+
+      <!-- Bulk Multi-treatment picker with dosage -->
+      <div id="bulkTxPickerWrap" style="margin-bottom:10px;">
+        <label>Select Treatments & Dosage per Head (mL)</label>
+        <div id="bulkTxList" class="tx-list"></div>
+        <div class="row" style="margin-top:6px;">
+          <div class="col">
+            <input type="text" id="bulkCustomTxName" placeholder="Other treatment name (optional)" />
+          </div>
+          <div class="tx-dose-wrap">
+            <input type="number" step="0.1" id="bulkCustomTxDose" placeholder="Dose" />
+            <span class="tx-unit">mL</span>
+          </div>
+        </div>
+      </div>
+
       <div style="margin-bottom:12px;">
-        <label>Treatment / Notes</label>
-        <input type="text" id="bulkHealthDetail" placeholder="e.g. Fall Triangle 10 & Pour-On" />
+        <label>Notes / Lot # (Optional)</label>
+        <input type="text" id="bulkHealthDetail" placeholder="e.g. Fall chute work, Sub-Q neck" />
       </div>
       <button class="btn btn-block" onclick="executeBulkHealth()">Apply to Selected</button>
     </div>
@@ -1161,12 +1257,7 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // Optional: Paste your own Firebase web app config below for multi-device cloud sync.
- // Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
+   // Your web app's Firebase configuration
 const firebaseConfig = {
   apiKey: "AIzaSyCzSojVCHJPnvFe6RxKXqu9TrwcuQ1tqGA",
   authDomain: "herdlog-ranch.firebaseapp.com",
@@ -1175,9 +1266,6 @@ const firebaseConfig = {
   messagingSenderId: "521377107714",
   appId: "1:521377107714:web:226545005390629852fc1b"
 };
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
 
     let auth = null;
     let db = null;
@@ -1292,7 +1380,7 @@ const app = initializeApp(firebaseConfig);
       // Register lightweight offline cache worker when hosted over HTTPS
       if ("serviceWorker" in navigator && location.protocol === "https:") {
         const swCode = `
-          const CACHE = "herdlog-shell-v3";
+          const CACHE = "herdlog-shell-v4";
           self.addEventListener("install", (e) => {
             e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"])));
             self.skipWaiting();
@@ -1314,8 +1402,67 @@ const app = initializeApp(firebaseConfig);
     })();
 
     /* ============================================================
-       2. STATE MANAGEMENT & PERSISTENCE
+       2. TREATMENT CATALOG & STATE MANAGEMENT
        ============================================================ */
+    const TREATMENT_PRESETS = [
+      { id: "multimin", name: "Multimin 90", defaultDose: "6", hint: "Sub-Q • 1 mL/100 lb (<1yr), 1 mL/150 lb (1-2yr), 1 mL/200 lb (>2yr)" },
+      { id: "banamine", name: "Banamine", defaultDose: "10", hint: "IV (or Transdermal) • Check label weight rate" },
+      { id: "triangle10", name: "Triangle 10", defaultDose: "5", hint: "IM or Sub-Q • 5 mL standard dose" },
+      { id: "vision7", name: "20/20 Vision 7 w/ Spur", defaultDose: "2", hint: "Sub-Q • 2 mL standard dose" },
+      { id: "pouron", name: "Pour-On Dewormer", defaultDose: "25", hint: "Topical • Weight-based mL" }
+    ];
+
+    function renderTreatmentPicker(containerId, prefix) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = TREATMENT_PRESETS.map(tx => `
+        <div class="tx-row" id="${prefix}_row_${tx.id}">
+          <label class="tx-check-label">
+            <input type="checkbox" id="${prefix}_chk_${tx.id}" onchange="toggleTxRow('${prefix}', '${tx.id}')" />
+            <span>
+              <strong>${escapeHtml(tx.name)}</strong>
+              <span class="tx-hint">${escapeHtml(tx.hint)}</span>
+            </span>
+          </label>
+          <div class="tx-dose-wrap">
+            <input type="number" step="0.1" id="${prefix}_dose_${tx.id}" value="${tx.defaultDose}" disabled />
+            <span class="tx-unit">mL</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function toggleTxRow(prefix, txId) {
+      const chk = document.getElementById(`${prefix}_chk_${txId}`);
+      const doseInput = document.getElementById(`${prefix}_dose_${txId}`);
+      const row = document.getElementById(`${prefix}_row_${txId}`);
+      doseInput.disabled = !chk.checked;
+      row.classList.toggle("checked", chk.checked);
+      if (chk.checked) doseInput.focus();
+    }
+
+    function collectSelectedTreatments(prefix, customNameId, customDoseId) {
+      const selected = [];
+      TREATMENT_PRESETS.forEach(tx => {
+        const chk = document.getElementById(`${prefix}_chk_${tx.id}`);
+        if (chk && chk.checked) {
+          const dose = document.getElementById(`${prefix}_dose_${tx.id}`).value.trim();
+          selected.push({
+            treatment: tx.name,
+            dosage: dose ? `${dose} mL` : ""
+          });
+        }
+      });
+      const customName = document.getElementById(customNameId).value.trim();
+      const customDose = document.getElementById(customDoseId).value.trim();
+      if (customName) {
+        selected.push({
+          treatment: customName,
+          dosage: customDose ? `${customDose} mL` : ""
+        });
+      }
+      return selected;
+    }
+
     const STORAGE_KEY = "herdlog_state_v3";
     const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -1326,14 +1473,15 @@ const app = initializeApp(firebaseConfig);
           { id: "a1", tag: "402", eid: "840003214590402", type: "Cow", sex: "Female", pasture: "Home Place", birthDate: "2021-03-14", dam: "118", sire: "Angus Sire", status: "Active", pregStatus: "Bred", dueDate: "2027-03-10", notes: "Black baldy, great udder" },
           { id: "a2", tag: "409", eid: "840003214590409", type: "Cow", sex: "Female", pasture: "Home Place", birthDate: "2020-02-22", dam: "94", sire: "Hereford Sire", status: "Active", pregStatus: "Bred", dueDate: "2027-03-18", notes: "Calm temperament" },
           { id: "a3", tag: "515", eid: "840003214590515", type: "Heifer", sex: "Female", pasture: "Heifer Lot", birthDate: "2025-03-04", dam: "402", sire: "Multi-Sire (3 Bulls)", status: "Active", pregStatus: "Bred", dueDate: "2027-02-25", notes: "CAIP replacement heifer" },
-          { id: "a4", tag: "601", eid: "", type: "Calf", sex: "Steer", pasture: "Home Place", birthDate: "2026-03-08", dam: "402", sire: "Multi-Sire (3 Bulls)", status: "Active", pregStatus: "", dueDate: "", notes: "Weaned, Triangle 10 + Vision 7" },
+          { id: "a4", tag: "601", eid: "", type: "Calf", sex: "Steer", pasture: "Home Place", birthDate: "2026-03-08", dam: "402", sire: "Multi-Sire (3 Bulls)", status: "Active", pregStatus: "", dueDate: "", notes: "Weaned, Triangle 10 + 20/20 Vision 7" },
           { id: "a5", tag: "602", eid: "", type: "Calf", sex: "Heifer", pasture: "Home Place", birthDate: "2026-03-19", dam: "409", sire: "Multi-Sire (3 Bulls)", status: "Active", pregStatus: "", dueDate: "", notes: "Strong growth" },
           { id: "a6", tag: "101", eid: "", type: "Bull", sex: "Bull", pasture: "Home Place", birthDate: "2022-01-15", dam: "", sire: "Registered Black Angus", status: "Active", pregStatus: "", dueDate: "", notes: "Main herd bull #1" },
           { id: "a7", tag: "205", eid: "", type: "Bull", sex: "Bull", pasture: "Heifer Lot", birthDate: "2024-02-10", dam: "", sire: "Calving-Ease Angus", status: "Active", pregStatus: "", dueDate: "", notes: "Dedicated heifer bull" }
         ],
         healthLogs: [
-          { id: "h1", animalId: "a1", tag: "402", type: "Vaccine / Treatment", date: "2026-10-12", detail: "Triangle 10 + Vision 7 w/ Spur" },
-          { id: "h2", animalId: "a1", tag: "402", type: "Preg Check", date: "2026-10-12", detail: "Bred (~135 days)" }
+          { id: "h1", animalId: "a1", tag: "402", type: "Vaccine / Treatment", treatment: "Triangle 10", dosage: "5 mL", date: "2026-10-12", detail: "Triangle 10 (5 mL) — Sub-Q neck" },
+          { id: "h1b", animalId: "a1", tag: "402", type: "Vaccine / Treatment", treatment: "20/20 Vision 7 w/ Spur", dosage: "2 mL", date: "2026-10-12", detail: "20/20 Vision 7 w/ Spur (2 mL) — Sub-Q neck" },
+          { id: "h2", animalId: "a1", tag: "402", type: "Preg Check", treatment: "Preg Check", dosage: "", date: "2026-10-12", detail: "Bred (~135 days)" }
         ],
         bullGroups: [
           { id: "bg1", type: "Multi-Sire", pasture: "Home Place", sires: "Multi-Sire (3 Bulls)", startDate: "2026-05-25", endDate: "2026-08-05" },
@@ -1392,7 +1540,6 @@ const app = initializeApp(firebaseConfig);
         document.getElementById("authScreen").classList.add("hidden");
         updateSyncUI("Local Offline", "Device Storage", "Local Only", "local");
       } else if (mode === "cloud") {
-        // Immediately unlock cached herd offline while Firebase refreshes token in background
         document.getElementById("authScreen").classList.add("hidden");
         updateSyncUI("Cloud Ready", savedEmail || "Signed In", savedRanch, "online");
       }
@@ -1417,7 +1564,6 @@ const app = initializeApp(firebaseConfig);
       }
 
       if (!window.cloudBridge || !window.cloudBridge.enabled) {
-        // Fallback persistent device profile if Firebase config keys haven't been pasted yet
         const rid = ranchId || email.toLowerCase();
         localStorage.setItem("herdlog_session_mode", "local");
         localStorage.setItem("herdlog_user_email", email);
@@ -1493,7 +1639,15 @@ const app = initializeApp(firebaseConfig);
         populateDamDatalist();
       }
       if (id === "bullGroupModal") document.getElementById("bgStartDate").value = todayStr();
-      if (id === "bulkHealthModal") document.getElementById("bulkHealthDate").value = todayStr();
+      if (id === "bulkHealthModal") {
+        document.getElementById("bulkHealthDate").value = todayStr();
+        document.getElementById("bulkHealthType").value = "Vaccine / Treatment";
+        document.getElementById("bulkCustomTxName").value = "";
+        document.getElementById("bulkCustomTxDose").value = "";
+        document.getElementById("bulkHealthDetail").value = "";
+        renderTreatmentPicker("bulkTxList", "bulk");
+        toggleBulkTxPicker();
+      }
       if (id === "strayModal") populateStraySelect();
       if (id === "recordSaleModal") {
         document.getElementById("saleDate").value = todayStr();
@@ -1553,7 +1707,6 @@ const app = initializeApp(firebaseConfig);
       document.getElementById("statPreg").textContent = active.filter(a => a.pregStatus === "Bred").length;
       document.getElementById("headerSubtitle").textContent = `${active.length} Active Head`;
 
-      // Update pasture filters & datalists
       const pastures = getPastures();
       const pf = document.getElementById("pastureFilter");
       const curPf = pf.value;
@@ -1713,7 +1866,7 @@ const app = initializeApp(firebaseConfig);
 
       const logs = window.appState.healthLogs.filter(h => h.animalId === a.id || h.tag === a.tag);
       document.getElementById("profHistory").innerHTML = logs.length
-        ? logs.map(h => `<div class="history-box"><strong>${h.date} — ${escapeHtml(h.type)}</strong><br>${escapeHtml(h.detail)}</div>`).join("")
+        ? logs.map(h => `<div class="history-box"><strong>${h.date} — ${escapeHtml(h.treatment || h.type)}</strong>${h.dosage ? ` <span class="status-chip preg">${escapeHtml(h.dosage)}</span>` : ""}<br>${escapeHtml(h.detail)}</div>`).join("")
         : `<div style="font-size:13px;color:var(--muted);">No health or preg records yet.</div>`;
 
       openModal("profileModal");
@@ -1721,7 +1874,12 @@ const app = initializeApp(firebaseConfig);
 
     function openProfileAction(action) {
       if (action === "health") {
+        document.getElementById("healthType").value = "Vaccine / Treatment";
         document.getElementById("healthDate").value = todayStr();
+        document.getElementById("singleCustomTxName").value = "";
+        document.getElementById("singleCustomTxDose").value = "";
+        document.getElementById("healthDetail").value = "";
+        renderTreatmentPicker("singleTxList", "single");
         togglePregFields();
         openModal("healthModal");
       } else if (action === "move") {
@@ -1736,9 +1894,21 @@ const app = initializeApp(firebaseConfig);
     }
 
     function togglePregFields() {
-      const isPreg = document.getElementById("healthType").value === "Preg Check";
+      const val = document.getElementById("healthType").value;
+      const isPreg = val === "Preg Check";
+      const isTx = val === "Vaccine / Treatment";
       document.getElementById("pregResultCol").style.display = isPreg ? "block" : "none";
       document.getElementById("dueDateCol").style.display = isPreg ? "block" : "none";
+      document.getElementById("singleTxPickerWrap").style.display = isTx ? "block" : "none";
+      document.getElementById("healthDetailLabel").textContent =
+        val === "Weight" ? "Weight (lbs) & Notes *" : "Notes / Route / Serial # (Optional)";
+      document.getElementById("healthDetail").placeholder =
+        val === "Weight" ? "e.g. 645 lbs weaning weight" : "e.g. Sub-Q neck, IV, lot #";
+    }
+
+    function toggleBulkTxPicker() {
+      const isTx = document.getElementById("bulkHealthType").value === "Vaccine / Treatment";
+      document.getElementById("bulkTxPickerWrap").style.display = isTx ? "block" : "none";
     }
 
     function saveHealthRecord() {
@@ -1746,24 +1916,68 @@ const app = initializeApp(firebaseConfig);
       if (!a) return;
       const type = document.getElementById("healthType").value;
       const date = document.getElementById("healthDate").value || todayStr();
-      let detail = document.getElementById("healthDetail").value.trim();
+      const note = document.getElementById("healthDetail").value.trim();
 
-      if (type === "Preg Check") {
+      if (type === "Vaccine / Treatment") {
+        const selectedTxs = collectSelectedTreatments("single", "singleCustomTxName", "singleCustomTxDose");
+        if (!selectedTxs.length && !note) {
+          return alert("Select at least one treatment (or enter a custom treatment/note).");
+        }
+        if (selectedTxs.length) {
+          selectedTxs.forEach((item, idx) => {
+            const summary = `${item.treatment}${item.dosage ? ` (${item.dosage})` : ""}${note ? ` — ${note}` : ""}`;
+            window.appState.healthLogs.unshift({
+              id: `h_${Date.now()}_${idx}`,
+              animalId: a.id,
+              tag: a.tag,
+              type,
+              treatment: item.treatment,
+              dosage: item.dosage,
+              date,
+              detail: summary
+            });
+          });
+        } else {
+          window.appState.healthLogs.unshift({
+            id: "h_" + Date.now(),
+            animalId: a.id,
+            tag: a.tag,
+            type,
+            treatment: note,
+            dosage: "",
+            date,
+            detail: note
+          });
+        }
+      } else if (type === "Preg Check") {
         const pStatus = document.getElementById("pregStatus").value;
         const due = document.getElementById("healthDueDate").value;
         a.pregStatus = pStatus;
         if (due) a.dueDate = due;
-        detail = `${pStatus}${due ? " (Due " + due + ")" : ""}${detail ? " — " + detail : ""}`;
+        const detail = `${pStatus}${due ? " (Due " + due + ")" : ""}${note ? " — " + note : ""}`;
+        window.appState.healthLogs.unshift({
+          id: "h_" + Date.now(),
+          animalId: a.id,
+          tag: a.tag,
+          type,
+          treatment: "Preg Check",
+          dosage: "",
+          date,
+          detail
+        });
+      } else {
+        if (!note) return alert("Enter weight details.");
+        window.appState.healthLogs.unshift({
+          id: "h_" + Date.now(),
+          animalId: a.id,
+          tag: a.tag,
+          type,
+          treatment: "Weight Check",
+          dosage: "",
+          date,
+          detail: note
+        });
       }
-
-      window.appState.healthLogs.unshift({
-        id: "h_" + Date.now(),
-        animalId: a.id,
-        tag: a.tag,
-        type,
-        date,
-        detail: detail || type
-      });
 
       document.getElementById("healthDetail").value = "";
       closeModal("healthModal");
@@ -1790,23 +2004,62 @@ const app = initializeApp(firebaseConfig);
     }
 
     function executeBulkHealth() {
+      if (!selectedIds.size) return alert("No animals selected.");
       const type = document.getElementById("bulkHealthType").value;
       const date = document.getElementById("bulkHealthDate").value || todayStr();
-      const detail = document.getElementById("bulkHealthDetail").value.trim() || type;
+      const note = document.getElementById("bulkHealthDetail").value.trim();
 
-      window.appState.animals.forEach(a => {
-        if (!selectedIds.has(a.id)) return;
-        if (type === "Preg Check - Bred") a.pregStatus = "Bred";
-        if (type === "Preg Check - Open") a.pregStatus = "Open";
-        window.appState.healthLogs.unshift({
-          id: "h_" + Date.now() + "_" + a.id,
-          animalId: a.id,
-          tag: a.tag,
-          type,
-          date,
-          detail
+      if (type === "Vaccine / Treatment") {
+        const selectedTxs = collectSelectedTreatments("bulk", "bulkCustomTxName", "bulkCustomTxDose");
+        if (!selectedTxs.length && !note) {
+          return alert("Select at least one treatment (or enter a custom treatment/note).");
+        }
+        window.appState.animals.forEach(a => {
+          if (!selectedIds.has(a.id)) return;
+          if (selectedTxs.length) {
+            selectedTxs.forEach((item, idx) => {
+              const summary = `${item.treatment}${item.dosage ? ` (${item.dosage})` : ""}${note ? ` — ${note}` : ""}`;
+              window.appState.healthLogs.unshift({
+                id: `h_${Date.now()}_${a.id}_${idx}`,
+                animalId: a.id,
+                tag: a.tag,
+                type,
+                treatment: item.treatment,
+                dosage: item.dosage,
+                date,
+                detail: summary
+              });
+            });
+          } else {
+            window.appState.healthLogs.unshift({
+              id: `h_${Date.now()}_${a.id}`,
+              animalId: a.id,
+              tag: a.tag,
+              type,
+              treatment: note,
+              dosage: "",
+              date,
+              detail: note
+            });
+          }
         });
-      });
+      } else {
+        window.appState.animals.forEach(a => {
+          if (!selectedIds.has(a.id)) return;
+          if (type === "Preg Check - Bred") a.pregStatus = "Bred";
+          if (type === "Preg Check - Open") a.pregStatus = "Open";
+          window.appState.healthLogs.unshift({
+            id: `h_${Date.now()}_${a.id}`,
+            animalId: a.id,
+            tag: a.tag,
+            type,
+            treatment: type,
+            dosage: "",
+            date,
+            detail: note || type
+          });
+        });
+      }
 
       closeModal("bulkHealthModal");
       toggleBulkMode();
@@ -1985,7 +2238,7 @@ const app = initializeApp(firebaseConfig);
       if (!tag) return alert("Calf Tag # is required.");
       const dam = document.getElementById("calfDam").value.trim();
       const damObj = window.appState.animals.find(a => a.tag.toLowerCase() === dam.toLowerCase());
-      if (damObj) damObj.pregStatus = ""; // Reset bred status after calving
+      if (damObj) damObj.pregStatus = "";
 
       window.appState.animals.unshift({
         id: "calf_" + Date.now(),
