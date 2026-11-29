@@ -2535,9 +2535,7 @@ function toCSV(rows) {
             alert(err.message);
           }
         } else if (file.name.endsWith(".csv")) {
-          const lines = const lines = text.split(/\r?\n/).filter(Boolean);
-?
-/).filter(Boolean);
+          const lines = text.split(/\r?\n/).filter(Boolean);
           if (lines.length < 2) return alert("CSV file is empty.");
           const headers = lines[0].split(",").map(h => h.replace(/^"|"$/g, "").trim().toLowerCase());
           let imported = 0;
