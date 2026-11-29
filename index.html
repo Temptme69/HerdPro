@@ -212,6 +212,40 @@
       border-color: var(--primary);
     }
 
+    /* Mobile-friendly Quick Check-Off Bar */
+    .quick-check-bar {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .quick-check-bar input {
+      flex: 1;
+      min-height: 52px;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 12px 14px;
+    }
+    .quick-check-bar .btn {
+      min-height: 52px;
+      padding: 0 20px;
+      font-size: 16px;
+      white-space: nowrap;
+    }
+    @media (max-width: 600px) {
+      .quick-check-bar {
+        flex-direction: column;
+      }
+      .quick-check-bar input {
+        min-height: 56px;
+        font-size: 19px;
+      }
+      .quick-check-bar .btn {
+        width: 100%;
+        min-height: 54px;
+        font-size: 17px;
+      }
+    }
+
     /* Treatment Picker Rows */
     .tx-list {
       display: flex;
@@ -324,7 +358,7 @@
       border-color: var(--primary);
     }
 
-    /* Animal List Items */
+    /* Animal List Items & Color Coding */
     .animal-item {
       background: var(--surface);
       border: 1.5px solid var(--border);
@@ -348,12 +382,13 @@
       font-size: 15px;
       padding: 6px 10px;
       border-radius: 8px;
-      min-width: 58px;
+      min-width: 62px;
       text-align: center;
     }
-    .tag-badge.calf { background: #2d6a4f; }
-    .tag-badge.bull { background: #7c2d12; }
+    .tag-badge.cow { background: #15803d; }
     .tag-badge.heifer { background: #0369a1; }
+    .tag-badge.calf { background: #d97706; }
+    .tag-badge.bull { background: #7c2d12; }
     .tag-badge.sold { background: #6b7280; }
     .tag-badge.deceased { background: #991b1b; }
 
@@ -373,29 +408,73 @@
     .status-chip.sold { background: #e5e7eb; color: #374151; }
     .status-chip.deceased { background: #fef2f2; color: #991b1b; }
 
-    /* Roll Call Grid */
+    /* Categorized Roll Call Groups & Color-Coded Tiles */
+    .roll-category-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    .roll-category-card.cat-bull { border-left: 6px solid #7c2d12; }
+    .roll-category-card.cat-cow { border-left: 6px solid #15803d; }
+    .roll-category-card.cat-heifer { border-left: 6px solid #0369a1; }
+    .roll-category-card.cat-calf { border-left: 6px solid #d97706; }
+
+    .roll-cat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .roll-cat-badge {
+      font-size: 13px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: #fff;
+    }
+    .roll-cat-badge.bull { background: #7c2d12; }
+    .roll-cat-badge.cow { background: #15803d; }
+    .roll-cat-badge.heifer { background: #0369a1; }
+    .roll-cat-badge.calf { background: #d97706; }
+
     .roll-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
       gap: 8px;
-      margin-top: 10px;
+      margin-top: 8px;
+    }
+    @media (max-width: 600px) {
+      .roll-grid {
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      }
     }
     .roll-tile {
       border: 2px solid var(--border);
       background: var(--surface);
       border-radius: 10px;
-      padding: 10px 8px;
+      padding: 11px 8px;
       text-align: center;
       cursor: pointer;
       user-select: none;
+      transition: transform 0.08s ease;
     }
-    .roll-tile.checked {
-      background: #dcfce7;
-      border-color: #16a34a;
-      color: #14532d;
-    }
+    .roll-tile:active { transform: scale(0.97); }
+    .roll-tile.type-bull { border-color: #fdba74; background: #fff7ed; }
+    .roll-tile.type-cow { border-color: #86efac; background: #f0fdf4; }
+    .roll-tile.type-heifer { border-color: #7dd3fc; background: #f0f9ff; }
+    .roll-tile.type-calf { border-color: #fcd34d; background: #fffbeb; }
+
+    .roll-tile.checked.type-bull { background: #7c2d12; border-color: #7c2d12; color: #fff; }
+    .roll-tile.checked.type-cow { background: #15803d; border-color: #15803d; color: #fff; }
+    .roll-tile.checked.type-heifer { background: #0369a1; border-color: #0369a1; color: #fff; }
+    .roll-tile.checked.type-calf { background: #d97706; border-color: #d97706; color: #fff; }
+
     .roll-tag { font-size: 17px; font-weight: 800; }
-    .roll-type { font-size: 11px; color: var(--muted); }
+    .roll-type { font-size: 11px; font-weight: 700; opacity: 0.85; margin-top: 2px; }
 
     /* Bottom Navigation */
     nav.bottom-nav {
@@ -621,11 +700,11 @@
         </div>
 
         <div class="pills" id="typePills">
-          <button class="pill active" onclick="setHerdFilter('all', this)">Cows, Heifers & Bulls</button>
+          <button class="pill active" onclick="setHerdFilter('all', this)">All Active Cattle (Incl. Calves)</button>
           <button class="pill" onclick="setHerdFilter('Cow', this)">Cows</button>
           <button class="pill" onclick="setHerdFilter('Heifer', this)">Heifers</button>
           <button class="pill" onclick="setHerdFilter('Bull', this)">Bulls</button>
-          <button class="pill" onclick="setHerdFilter('Calf', this)">All Calves</button>
+          <button class="pill" onclick="setHerdFilter('Calf', this)">Calves</button>
           <button class="pill" onclick="setHerdFilter('inactive', this)">Sold / Deceased</button>
         </div>
 
@@ -664,17 +743,18 @@
           <span id="rollCounterBadge" class="status-chip preg">0 / 0 Checked</span>
         </div>
 
-        <div class="row" style="margin-bottom:10px;">
+        <div class="row" style="margin-bottom:12px;">
           <div class="col">
             <label>Select Pasture</label>
             <select id="rollPastureSelect" onchange="renderRollCall()"></select>
           </div>
-          <div class="col">
-            <label>Quick Tag Check-Off</label>
-            <div style="display:flex;gap:6px;">
-              <input type="text" id="rollTagInput" placeholder="Enter Tag #" onkeydown="if(event.key==='Enter') checkTagInRollCall()" />
-              <button class="btn" onclick="checkTagInRollCall()">Check</button>
-            </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label>Quick Tag Check-Off</label>
+          <div class="quick-check-bar">
+            <input type="text" id="rollTagInput" placeholder="Type Tag # & tap Check" onkeydown="if(event.key==='Enter') checkTagInRollCall()" />
+            <button class="btn" onclick="checkTagInRollCall()">Check Tag</button>
           </div>
         </div>
 
@@ -685,12 +765,7 @@
         </div>
       </div>
 
-      <div class="card">
-        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
-          Tap each animal tag as you count them. Syncs live across phones.
-        </div>
-        <div id="rollCallGrid" class="roll-grid"></div>
-      </div>
+      <div id="rollCallGroupedContainer"></div>
 
       <div class="card">
         <div class="card-header">
@@ -1389,7 +1464,7 @@
 
       if ("serviceWorker" in navigator && location.protocol === "https:") {
         const swCode = `
-          const CACHE = "herdlog-shell-v5";
+          const CACHE = "herdlog-shell-v6";
           self.addEventListener("install", (e) => {
             e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"])));
             self.skipWaiting();
@@ -1433,6 +1508,14 @@
       const numB = getTagSortNumber(b.tag);
       if (numA !== numB) return numA - numB;
       return String(a.tag).localeCompare(String(b.tag), undefined, { numeric: true });
+    }
+
+    function normalizeAnimalType(type = "") {
+      const t = String(type).trim().toLowerCase();
+      if (t.includes("bull")) return "Bull";
+      if (t.includes("calf") || t.includes("calves")) return "Calf";
+      if (t.includes("heifer")) return "Heifer";
+      return "Cow";
     }
 
     function renderTreatmentPicker(containerId, prefix) {
@@ -1741,6 +1824,9 @@
         pastures.map(p => `<option value="${escapeHtml(p)}">`).join("");
 
       renderHerd();
+      if (document.getElementById("tab-rollcall").classList.contains("active")) {
+        renderRollCall();
+      }
       if (document.getElementById("tab-calving").classList.contains("active")) {
         renderCalving();
       }
@@ -1777,7 +1863,7 @@
           } else {
             if (a.status !== "Active") return false;
             if (currentFilter === "all") {
-              if (a.type === "Calf") return false;
+              // All active cattle including calves
             } else if (a.type !== currentFilter) {
               return false;
             }
@@ -1807,7 +1893,8 @@
       }
 
       container.innerHTML = list.map(a => {
-        const badgeClass = a.status !== "Active" ? a.status.toLowerCase() : a.type.toLowerCase();
+        const normType = normalizeAnimalType(a.type);
+        const badgeClass = a.status !== "Active" ? a.status.toLowerCase() : normType.toLowerCase();
         const isSel = selectedIds.has(a.id);
         let rightChip = "";
         if (a.status !== "Active") {
@@ -2116,8 +2203,15 @@
     }
 
     /* ============================================================
-6. PASTURE ROLL CALL / CHECK-OFF SHEET
+6. PASTURE ROLL CALL / CATEGORIZED COLOR-CODED CHECK-OFF
        ============================================================ */
+    const ROLL_CATEGORIES = [
+      { key: "Bull", label: "Bulls", cssClass: "bull" },
+      { key: "Cow", label: "Cows", cssClass: "cow" },
+      { key: "Heifer", label: "Heifers", cssClass: "heifer" },
+      { key: "Calf", label: "Calves", cssClass: "calf" }
+    ];
+
     function renderRollCall() {
       const pastures = getPastures();
       const sel = document.getElementById("rollPastureSelect");
@@ -2131,19 +2225,41 @@
         .filter(a => a.status === "Active" && (targetPasture === "ALL" || a.pasture === targetPasture))
         .sort(compareAnimalsByTailTag);
 
-      let checkedCount = 0;
-      document.getElementById("rollCallGrid").innerHTML = animals.map(a => {
-        const isChecked = Boolean(window.appState.rollCallChecked[a.id]);
-        if (isChecked) checkedCount++;
-        return `
-          <div class="roll-tile ${isChecked ? "checked" : ""}" onclick="toggleRollAnimal('${a.id}')">
-            <div class="roll-tag">${isChecked ? "✓ " : ""}#${escapeHtml(a.tag)}</div>
-            <div class="roll-type">${escapeHtml(a.type)}</div>
-          </div>
-        `;
-      }).join("");
-
+      const checkedCount = animals.filter(a => Boolean(window.appState.rollCallChecked[a.id])).length;
       document.getElementById("rollCounterBadge").textContent = `${checkedCount} / ${animals.length} Checked`;
+
+      const groupedContainer = document.getElementById("rollCallGroupedContainer");
+      if (!animals.length) {
+        groupedContainer.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No active cattle in this pasture selection.</div>`;
+      } else {
+        groupedContainer.innerHTML = ROLL_CATEGORIES.map(cat => {
+          const catAnimals = animals
+            .filter(a => normalizeAnimalType(a.type) === cat.key)
+            .sort(compareAnimalsByTailTag);
+          if (!catAnimals.length) return "";
+
+          const catChecked = catAnimals.filter(a => Boolean(window.appState.rollCallChecked[a.id])).length;
+          const tilesHtml = catAnimals.map(a => {
+            const isChecked = Boolean(window.appState.rollCallChecked[a.id]);
+            return `
+              <div class="roll-tile type-${cat.cssClass} ${isChecked ? "checked" : ""}" onclick="toggleRollAnimal('${a.id}')">
+                <div class="roll-tag">${isChecked ? "✓ " : ""}#${escapeHtml(a.tag)}</div>
+                <div class="roll-type">${escapeHtml(a.type)}</div>
+              </div>
+            `;
+          }).join("");
+
+          return `
+            <div class="roll-category-card cat-${cat.cssClass}">
+              <div class="roll-cat-header">
+                <span class="roll-cat-badge ${cat.cssClass}">${cat.label}</span>
+                <span class="status-chip">${catChecked} / ${catAnimals.length} Checked</span>
+              </div>
+              <div class="roll-grid">${tilesHtml}</div>
+            </div>
+          `;
+        }).join("");
+      }
 
       document.getElementById("rollHistoryList").innerHTML = window.appState.rollCallLogs.length
         ? window.appState.rollCallLogs.map(l => `
@@ -2164,15 +2280,17 @@
 
     function checkTagInRollCall() {
       const input = document.getElementById("rollTagInput");
-      const tag = input.value.trim().toLowerCase();
+      const rawTag = input.value.trim();
+      const tag = rawTag.toLowerCase();
       if (!tag) return;
       const found = window.appState.animals.find(a => a.status === "Active" && a.tag.toLowerCase() === tag);
       if (!found) {
-        alert(`Tag #${input.value.trim()} not found in active herd.`);
+        alert(`Tag #${rawTag} not found in active herd.`);
         return;
       }
       window.appState.rollCallChecked[found.id] = true;
       input.value = "";
+      input.focus();
       persistState();
       renderRollCall();
     }
@@ -2495,12 +2613,13 @@
       a.click();
     }
 
-function toCSV(rows) {
-  if (!rows || !rows.length) return "";
-  const headers = Object.keys(rows[0]);
-  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  return [headers.join(","), ...rows.map((r) => headers.map((h) => esc(r[h])).join(","))].join("\n");
-}
+    function toCSV(rows) {
+      if (!rows.length) return "";
+      const headers = Object.keys(rows[0]);
+      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      return [headers.join(","), ...rows.map(r => headers.map(h => esc(r[h])).join(","))].join("
+");
+    }
 
     function exportCSV(kind) {
       let rows = [];
@@ -2535,7 +2654,8 @@ function toCSV(rows) {
             alert(err.message);
           }
         } else if (file.name.endsWith(".csv")) {
-          const lines = text.split(/\r?\n/).filter(Boolean);
+          const lines = text.split(/?
+/).filter(Boolean);
           if (lines.length < 2) return alert("CSV file is empty.");
           const headers = lines[0].split(",").map(h => h.replace(/^"|"$/g, "").trim().toLowerCase());
           let imported = 0;
