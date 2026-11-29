@@ -511,3 +511,2084 @@
       border-radius: 16px;
       border: 1px solid var(--border);
       box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Login / Ranch Sync Screen (Skipped automatically when already signed in) -->
+  <div id="authScreen">
+    <div class="auth-box">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        <div class="brand-icon" style="color:#fff;">HL</div>
+        <div>
+          <h2 style="margin:0;font-size:20px;color:var(--primary);">HerdLog</h2>
+          <div style="font-size:12px;color:var(--muted);">Cow-Calf Field & Sync Manager</div>
+        </div>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">
+        Sign in once to sync across your phone and computer. Your session stays logged in automatically even offline.
+      </p>
+
+      <div style="margin-bottom:10px;">
+        <label>Email</label>
+        <input type="email" id="authEmail" placeholder="you@ranch.com" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Password</label>
+        <input type="password" id="authPass" placeholder="••••••••" />
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Ranch Sync ID (Optional — share with family/crew)</label>
+        <input type="text" id="authRanchId" placeholder="Leave blank for personal ranch" />
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:13px;margin-bottom:14px;cursor:pointer;">
+        <input type="checkbox" id="rememberMeCheck" checked style="width:auto;" />
+        Keep me signed in on this device
+      </label>
+
+      <div class="row" style="margin-bottom:10px;">
+        <button class="btn col" onclick="handleAuth('signin')">Sign In</button>
+        <button class="btn btn-secondary col" onclick="handleAuth('signup')">Create Account</button>
+      </div>
+      <button class="btn btn-secondary btn-block" onclick="continueLocalMode()">
+        Continue Offline / Device-Only Mode
+      </button>
+      <div id="authError" style="color:var(--danger);font-size:12px;margin-top:8px;font-weight:600;"></div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-icon">HL</div>
+        <div>
+          <h1>HerdLog</h1>
+          <div id="headerSubtitle" style="font-size:11px;opacity:0.85;">Active Herd</div>
+        </div>
+      </div>
+      <div class="sync-pill" onclick="switchTab('sync')">
+        <span id="syncDot" class="dot"></span>
+        <span id="syncStatusText">Synced</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banners -->
+  <div id="installBanner" class="banner install" style="display:none;">
+    <span>📲 Install HerdLog on your Home Screen for full-screen offline use.</span>
+    <div style="display:flex;gap:6px;">
+      <button onclick="openInstallGuide()">How to Install</button>
+      <button style="background:transparent;color:#075985;" onclick="dismissInstallBanner()">✕</button>
+    </div>
+  </div>
+
+  <div id="sampleBanner" class="banner" style="display:none;">
+    <span>Showing sample herd data so you can test features.</span>
+    <button onclick="clearSampleData()">Clear Sample Data</button>
+  </div>
+
+  <!-- Main Workspace -->
+  <main>
+    <!-- Summary Stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-val" id="statCows">0</div>
+        <div class="stat-lbl">Cows & Heifers</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statCalves">0</div>
+        <div class="stat-lbl">Active Calves</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statBulls">0</div>
+        <div class="stat-lbl">Bulls</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statPreg">0</div>
+        <div class="stat-lbl">Confirmed Bred</div>
+      </div>
+    </div>
+
+    <!-- TAB 1: HERD -->
+    <section id="tab-herd" class="tab-view active">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <input type="text" id="searchInput" class="col" placeholder="Search Tag #, EID, Pasture, Sire..." oninput="renderHerd()" />
+          <button class="btn" onclick="openModal('addAnimalModal')">+ Animal</button>
+          <button class="btn btn-secondary" id="bulkToggleBtn" onclick="toggleBulkMode()">Bulk</button>
+        </div>
+
+        <div class="pills" id="typePills">
+          <button class="pill active" onclick="setHerdFilter('all', this)">Cows, Heifers & Bulls</button>
+          <button class="pill" onclick="setHerdFilter('Cow', this)">Cows</button>
+          <button class="pill" onclick="setHerdFilter('Heifer', this)">Heifers</button>
+          <button class="pill" onclick="setHerdFilter('Bull', this)">Bulls</button>
+          <button class="pill" onclick="setHerdFilter('Calf', this)">All Calves</button>
+          <button class="pill" onclick="setHerdFilter('inactive', this)">Sold / Deceased</button>
+        </div>
+
+        <div class="row" style="align-items:center;">
+          <div class="col">
+            <select id="pastureFilter" onchange="renderHerd()">
+              <option value="all">All Pastures</option>
+            </select>
+          </div>
+          <div style="font-size:11px;color:var(--muted);font-weight:600;">
+            Sorted by Tag # (ignoring 1st digit)
+          </div>
+        </div>
+      </div>
+
+      <!-- Bulk Action Bar -->
+      <div id="bulkBar" class="card" style="display:none;background:#ecfdf5;border-color:#6ee7b7;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong id="bulkCountLabel">0 selected</strong>
+          <button class="btn btn-sm btn-secondary" onclick="selectAllVisible()">Select All Shown</button>
+        </div>
+        <div class="row">
+          <button class="btn btn-sm col" onclick="openModal('bulkMoveModal')">Move Pasture</button>
+          <button class="btn btn-sm btn-accent col" onclick="openModal('bulkHealthModal')">Add Shot / Preg</button>
+        </div>
+      </div>
+
+      <div id="herdList"></div>
+    </section>
+
+    <!-- TAB 2: ROLL CALL -->
+    <section id="tab-rollcall" class="tab-view">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Pasture Roll Call / Head Count</h2>
+          <span id="rollCounterBadge" class="status-chip preg">0 / 0 Checked</span>
+        </div>
+
+        <div class="row" style="margin-bottom:10px;">
+          <div class="col">
+            <label>Select Pasture</label>
+            <select id="rollPastureSelect" onchange="renderRollCall()"></select>
+          </div>
+          <div class="col">
+            <label>Quick Tag Check-Off</label>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="rollTagInput" placeholder="Enter Tag #" onkeydown="if(event.key==='Enter') checkTagInRollCall()" />
+              <button class="btn" onclick="checkTagInRollCall()">Check</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn btn-secondary btn-sm col" onclick="openModal('strayModal')">+ Found Stray Here</button>
+          <button class="btn btn-secondary btn-sm col" onclick="resetRollCall()">Reset Checkmarks</button>
+          <button class="btn btn-sm col" onclick="saveRollCallLog()">Save Count Log</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
+          Tap each animal tag as you count them. Syncs live across phones.
+        </div>
+        <div id="rollCallGrid" class="roll-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Saved Count History</h3>
+          <button class="btn btn-sm btn-secondary" onclick="exportCSV('rollcalls')">Export CSV</button>
+        </div>
+        <div id="rollHistoryList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CALVING & BREEDING -->
+    <section id="tab-calving" class="tab-view">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Calving & Bull Groups</h2>
+          <button class="btn btn-sm" onclick="openModal('addCalfModal')">+ Log New Calf</button>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin-top:0;">
+          Configure your <strong>Multi-Bull Main Herd</strong> vs. <strong>Single Heifer Bull</strong> turnout groups so new calves auto-assign the right sire.
+        </p>
+        <button class="btn btn-secondary btn-block" onclick="openModal('bullGroupModal')">+ Add Bull Turnout Group</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Active Calves</h3>
+          <span id="calvingCalfBadge" class="status-chip preg">0 Head</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+          Tap any calf to view/log shots, or promote a weaned heifer into the replacement herd.
+        </div>
+        <div id="calvingCalvesList"></div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Active Bull Turnout Groups</h3>
+        <div id="bullGroupsList"></div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Upcoming Expected Calving (+283 Days)</h3>
+        <div id="expectedCalvingList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SALES & LOSS -->
+    <section id="tab-sales" class="tab-view">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Sales & Death Loss</h2>
+        </div>
+        <div class="row">
+          <button class="btn col" onclick="openModal('recordSaleModal')">+ Record Animal Sale</button>
+          <button class="btn btn-danger col" onclick="openModal('deathLossModal')">+ Record Death Loss</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Sales Ledger</h3>
+          <button class="btn btn-sm btn-secondary" onclick="exportCSV('sales')">Export Sales CSV</button>
+        </div>
+        <div id="salesSummary" style="font-size:14px;font-weight:700;color:var(--primary);margin-bottom:8px;"></div>
+        <div id="salesList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Mortality / Death Loss Log</h3>
+          <button class="btn btn-sm btn-secondary" onclick="exportCSV('deaths')">Export Loss CSV</button>
+        </div>
+        <div id="deathList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SYNC & EXCEL -->
+    <section id="tab-sync" class="tab-view">
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:8px;">Cloud Sync & Device Status</h2>
+        <div class="kv-list" style="margin-bottom:12px;">
+          <div class="kv-row"><span>Mode</span><span id="syncModeDetail">Local Offline</span></div>
+          <div class="kv-row"><span>Signed In As</span><span id="syncUserDetail">Device Only</span></div>
+          <div class="kv-row"><span>Ranch Sync ID</span><span id="syncRanchDetail">—</span></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-secondary col" onclick="copyRanchId()">Copy Ranch Sync ID</button>
+          <button class="btn btn-danger col" onclick="signOutUser()">Switch Ranch / Sign Out</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Install HerdLog on Phone</h3>
+        <p style="font-size:13px;color:var(--muted);margin-top:0;">
+          Pin HerdLog to your home screen for full-screen access and offline pasture caching.
+        </p>
+        <button class="btn btn-secondary btn-block" onclick="openInstallGuide()">View iPhone & Android Install Steps</button>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px;">Excel CSV Exports & Backups</h3>
+        <div class="row" style="margin-bottom:8px;">
+          <button class="btn col" onclick="exportCSV('herd')">Export Herd CSV</button>
+          <button class="btn col" onclick="exportCSV('health')">Export Health CSV</button>
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <button class="btn btn-secondary col" onclick="exportJSON()">Download Full JSON Backup</button>
+          <label class="btn btn-secondary col" style="margin:0;text-transform:none;cursor:pointer;">
+            Restore JSON / Import CSV
+            <input type="file" accept=".json,.csv" style="display:none;" onchange="handleFileImport(event)" />
+          </label>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="clearSampleData()">Clear All / Reset Herd Data</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="herd" onclick="switchTab('herd')">
+      <span class="nav-icon">🐄</span>
+      <span>Herd</span>
+    </button>
+    <button class="nav-btn" data-tab="rollcall" onclick="switchTab('rollcall')">
+      <span class="nav-icon">✅</span>
+      <span>Roll Call</span>
+    </button>
+    <button class="nav-btn" data-tab="calving" onclick="switchTab('calving')">
+      <span class="nav-icon">🐮</span>
+      <span>Calving</span>
+    </button>
+    <button class="nav-btn" data-tab="sales" onclick="switchTab('sales')">
+      <span class="nav-icon">💰</span>
+      <span>Sales/Loss</span>
+    </button>
+    <button class="nav-btn" data-tab="sync" onclick="switchTab('sync')">
+      <span class="nav-icon">☁️</span>
+      <span>Sync/Excel</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: Add Animal -->
+  <div id="addAnimalModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Add Animal</h3>
+        <button class="close-btn" onclick="closeModal('addAnimalModal')">✕</button>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Ear Tag # *</label>
+          <input type="text" id="newTag" placeholder="e.g. 412" />
+        </div>
+        <div class="col">
+          <label>840 EID / Secondary Tag</label>
+          <input type="text" id="newEid" placeholder="Optional" />
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Class / Type</label>
+          <select id="newType">
+            <option value="Cow">Cow</option>
+            <option value="Heifer">Heifer</option>
+            <option value="Calf">Calf</option>
+            <option value="Bull">Bull</option>
+          </select>
+        </div>
+        <div class="col">
+          <label>Sex</label>
+          <select id="newSex">
+            <option value="Female">Female</option>
+            <option value="Bull">Bull</option>
+            <option value="Steer">Steer</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Pasture / Group</label>
+          <input type="text" id="newPasture" list="pastureDatalist" placeholder="e.g. Home Place" />
+        </div>
+        <div class="col">
+          <label>Birth Date</label>
+          <input type="date" id="newBirthDate" />
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Dam Tag #</label>
+          <input type="text" id="newDam" placeholder="Optional" />
+        </div>
+        <div class="col">
+          <label>Sire / Bull Group</label>
+          <input type="text" id="newSire" placeholder="e.g. Multi-Sire (3 Bulls)" />
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Notes</label>
+        <input type="text" id="newNotes" placeholder="Breed, color, temperament..." />
+      </div>
+      <button class="btn btn-block" onclick="saveNewAnimal()">Save Animal</button>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Animal Profile Drawer -->
+  <div id="profileModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="profTitle" style="margin:0;">Tag #</h3>
+        <button class="close-btn" onclick="closeModal('profileModal')">✕</button>
+      </div>
+      <div id="profDetails" class="kv-list" style="margin-bottom:14px;"></div>
+
+      <div class="row" style="margin-bottom:14px;">
+        <button class="btn btn-sm col" onclick="openProfileAction('health')">+ Vaccine / Preg Check</button>
+        <button class="btn btn-sm btn-secondary col" onclick="openProfileAction('move')">Move Pasture</button>
+        <button class="btn btn-sm btn-accent col" id="profPromoteBtn" style="display:none;" onclick="promoteCalfToHeifer()">Promote to Heifer</button>
+      </div>
+
+      <h4 style="margin:0 0 8px;">Offspring / Calves</h4>
+      <div id="profCalves" style="margin-bottom:14px;"></div>
+
+      <h4 style="margin:0 0 8px;">Health & Breeding History</h4>
+      <div id="profHistory" style="margin-bottom:14px;"></div>
+
+      <button class="btn btn-danger btn-sm" onclick="deleteCurrentAnimal()">Delete Record</button>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Single Animal Health / Preg Check -->
+  <div id="healthModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Log Health / Preg Check</h3>
+        <button class="close-btn" onclick="closeModal('healthModal')">✕</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Record Type</label>
+        <select id="healthType" onchange="togglePregFields()">
+          <option value="Vaccine / Treatment">Vaccine / Treatment (Multi-Select)</option>
+          <option value="Preg Check">Preg Check</option>
+          <option value="Weight">Weight Check</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Date</label>
+          <input type="date" id="healthDate" />
+        </div>
+        <div class="col" id="pregResultCol" style="display:none;">
+          <label>Preg Status</label>
+          <select id="pregStatus">
+            <option value="Bred">Bred / Pregnant</option>
+            <option value="Open">Open</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Multi-treatment picker with dosage -->
+      <div id="singleTxPickerWrap" style="margin-bottom:10px;">
+        <label>Select Treatments & Enter Dosage (mL)</label>
+        <div id="singleTxList" class="tx-list"></div>
+        <div class="row" style="margin-top:6px;">
+          <div class="col">
+            <input type="text" id="singleCustomTxName" placeholder="Other treatment name (optional)" />
+          </div>
+          <div class="tx-dose-wrap">
+            <input type="number" step="0.1" id="singleCustomTxDose" placeholder="Dose" />
+            <span class="tx-unit">mL</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label id="healthDetailLabel">Notes / Route / Serial # (Optional)</label>
+        <input type="text" id="healthDetail" placeholder="e.g. Sub-Q neck, IV, lot #, or weight" />
+      </div>
+      <div id="dueDateCol" style="margin-bottom:12px;display:none;">
+        <label>Estimated Due Date (Optional)</label>
+        <input type="date" id="healthDueDate" />
+      </div>
+      <button class="btn btn-block" onclick="saveHealthRecord()">Save Record</button>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Bulk Move Pasture -->
+  <div id="bulkMoveModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Move Selected Animals</h3>
+        <button class="close-btn" onclick="closeModal('bulkMoveModal')">✕</button>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Destination Pasture</label>
+        <input type="text" id="bulkMovePasture" list="pastureDatalist" placeholder="Enter or pick pasture" />
+      </div>
+      <button class="btn btn-block" onclick="executeBulkMove()">Move Selected</button>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Bulk Health / Preg -->
+  <div id="bulkHealthModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Bulk Shot / Preg Check</h3>
+        <button class="close-btn" onclick="closeModal('bulkHealthModal')">✕</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Action Type</label>
+        <select id="bulkHealthType" onchange="toggleBulkTxPicker()">
+          <option value="Vaccine / Treatment">Vaccine / Treatment (Multi-Select)</option>
+          <option value="Preg Check - Bred">Preg Check - Mark Bred</option>
+          <option value="Preg Check - Open">Preg Check - Mark Open</option>
+        </select>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Date</label>
+        <input type="date" id="bulkHealthDate" />
+      </div>
+
+      <!-- Bulk Multi-treatment picker with dosage -->
+      <div id="bulkTxPickerWrap" style="margin-bottom:10px;">
+        <label>Select Treatments & Dosage per Head (mL)</label>
+        <div id="bulkTxList" class="tx-list"></div>
+        <div class="row" style="margin-top:6px;">
+          <div class="col">
+            <input type="text" id="bulkCustomTxName" placeholder="Other treatment name (optional)" />
+          </div>
+          <div class="tx-dose-wrap">
+            <input type="number" step="0.1" id="bulkCustomTxDose" placeholder="Dose" />
+            <span class="tx-unit">mL</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label>Notes / Lot # (Optional)</label>
+        <input type="text" id="bulkHealthDetail" placeholder="e.g. Fall chute work, Sub-Q neck" />
+      </div>
+      <button class="btn btn-block" onclick="executeBulkHealth()">Apply to Selected</button>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Found Stray in Roll Call -->
+  <div id="strayModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Pull Stray Into Pasture</h3>
+        <button class="close-btn" onclick="closeModal('strayModal')">✕</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">
+        Select an animal currently listed in another pasture to move her here and check her off.
+      </p>
+      <div style="margin-bottom:12px;">
+        <label>Select Animal</label>
+        <select id="strayAnimalSelect"></select>
+      </div>
+      <button class="btn btn-block" onclick="pullStrayHere()">Move Here & Check Off</button>
+    </div>
+  </div>
+
+  <!-- MODAL 7: Bull Turnout Group -->
+  <div id="bullGroupModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Add Bull Turnout Group</h3>
+        <button class="close-btn" onclick="closeModal('bullGroupModal')">✕</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Breeding Group Type</label>
+        <select id="bgType" onchange="toggleBullGroupMode()">
+          <option value="Multi-Sire">Main Herd (Multi-Bull Group)</option>
+          <option value="Single-Sire">Heifer Bull (Single Sire)</option>
+        </select>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Target Pasture / Group</label>
+        <input type="text" id="bgPasture" list="pastureDatalist" placeholder="e.g. Home Place or Heifer Lot" />
+      </div>
+      <div style="margin-bottom:10px;">
+        <label id="bgSireLabel">Bulls in Field (comma separated)</label>
+        <input type="text" id="bgSires" placeholder="e.g. Multi-Sire (3 Bulls: #101, #102, #103)" />
+      </div>
+      <div class="row" style="margin-bottom:12px;">
+        <div class="col">
+          <label>Turnout Date</label>
+          <input type="date" id="bgStartDate" />
+        </div>
+        <div class="col">
+          <label>Pull Date (Optional)</label>
+          <input type="date" id="bgEndDate" />
+        </div>
+      </div>
+      <button class="btn btn-block" onclick="saveBullGroup()">Save Breeding Group</button>
+    </div>
+  </div>
+
+  <!-- MODAL 8: Log New Calf -->
+  <div id="addCalfModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Log New Calf</h3>
+        <button class="close-btn" onclick="closeModal('addCalfModal')">✕</button>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Calf Tag # *</label>
+          <input type="text" id="calfTag" placeholder="e.g. 605" />
+        </div>
+        <div class="col">
+          <label>Birth Date</label>
+          <input type="date" id="calfDate" />
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Dam Tag #</label>
+          <input type="text" id="calfDam" list="damDatalist" placeholder="Type or pick Dam" oninput="autoFillCalfSire()" />
+        </div>
+        <div class="col">
+          <label>Calf Sex</label>
+          <select id="calfSex">
+            <option value="Bull">Bull</option>
+            <option value="Heifer">Heifer</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Sire (Auto-matched from Dam's group)</label>
+          <input type="text" id="calfSire" placeholder="e.g. Multi-Sire (3 Bulls)" />
+        </div>
+        <div class="col">
+          <label>Pasture</label>
+          <input type="text" id="calfPasture" list="pastureDatalist" />
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Calving Notes (Birth weight, vigor, calving ease)</label>
+        <input type="text" id="calfNotes" placeholder="Unassisted, strong calf" />
+      </div>
+      <button class="btn btn-block" onclick="saveNewCalf()">Save Calf Record</button>
+    </div>
+  </div>
+
+  <!-- MODAL 9: Record Sale -->
+  <div id="recordSaleModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Record Animal Sale</h3>
+        <button class="close-btn" onclick="closeModal('recordSaleModal')">✕</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Select Animals Sold (Hold Ctrl/Cmd or tap multiple)</label>
+        <select id="saleAnimalsSelect" multiple size="5" style="height:120px;"></select>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Sale Date</label>
+          <input type="date" id="saleDate" />
+        </div>
+        <div class="col">
+          <label>Where Sold / Buyer *</label>
+          <input type="text" id="saleBuyer" placeholder="e.g. Blue Grass Stockyards" />
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Total Pay Weight (lbs)</label>
+          <input type="number" id="saleWeight" placeholder="Optional" oninput="calcSaleTotal()" />
+        </div>
+        <div class="col">
+          <label>Price per lb ($)</label>
+          <input type="number" step="0.01" id="salePriceLb" placeholder="e.g. 2.65" oninput="calcSaleTotal()" />
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:12px;">
+        <div class="col">
+          <label>Gross Sale Amount ($) *</label>
+          <input type="number" step="0.01" id="saleGross" placeholder="0.00" />
+        </div>
+        <div class="col">
+          <label>Commission / Hauling ($)</label>
+          <input type="number" step="0.01" id="saleFees" placeholder="0.00" />
+        </div>
+      </div>
+      <button class="btn btn-block" onclick="saveSaleRecord()">Complete Sale & Mark Sold</button>
+    </div>
+  </div>
+
+  <!-- MODAL 10: Death Loss -->
+  <div id="deathLossModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Record Death Loss</h3>
+        <button class="close-btn" onclick="closeModal('deathLossModal')">✕</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Animal *</label>
+        <select id="deathAnimalSelect"></select>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col">
+          <label>Date of Death</label>
+          <input type="date" id="deathDate" />
+        </div>
+        <div class="col">
+          <label>Cause / Reason *</label>
+          <input type="text" id="deathCause" list="causeDatalist" placeholder="e.g. Pneumonia, Scours, Lightning" />
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Notes</label>
+        <input type="text" id="deathNotes" placeholder="Additional details..." />
+      </div>
+      <button class="btn btn-danger btn-block" onclick="saveDeathLoss()">Log Death Loss</button>
+    </div>
+  </div>
+
+  <!-- MODAL 11: Phone Install Guide -->
+  <div id="installGuideModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 style="margin:0;">Add HerdLog to Your Phone</h3>
+        <button class="close-btn" onclick="closeModal('installGuideModal')">✕</button>
+      </div>
+      <div style="font-size:14px;line-height:1.5;">
+        <p><strong>iPhone (Safari):</strong></p>
+        <ol style="padding-left:20px;margin-top:4px;">
+          <li>Open your hosted <code>https://</code> HerdLog link in <strong>Safari</strong>.</li>
+          <li>Tap the <strong>Share</strong> icon (square with upward arrow) at the bottom of the screen.</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
+        </ol>
+        <p><strong>Android (Chrome):</strong></p>
+        <ol style="padding-left:20px;margin-top:4px;">
+          <li>Open your hosted <code>https://</code> HerdLog link in <strong>Chrome</strong>.</li>
+          <li>Tap the <strong>three-dot menu (⋮)</strong> in the top right corner.</li>
+          <li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li>
+        </ol>
+      </div>
+      <button class="btn btn-block" onclick="closeModal('installGuideModal')">Got It</button>
+    </div>
+  </div>
+
+  <!-- Datalists -->
+  <datalist id="pastureDatalist"></datalist>
+  <datalist id="damDatalist"></datalist>
+  <datalist id="causeDatalist">
+    <option value="Pneumonia / Respiratory">
+    <option value="Scours">
+    <option value="Calving / Dystocia">
+    <option value="Hardware Disease">
+    <option value="Bloat">
+    <option value="Lightning / Weather">
+    <option value="Old Age">
+    <option value="Unknown">
+  </datalist>
+
+  <!-- Firebase SDKs (Optional live sync when hosted) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      setPersistence,
+      browserLocalPersistence,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      enableIndexedDbPersistence,
+      doc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCzSojVCHJPnvFe6RxKXqu9TrwcuQ1tqGA",
+      authDomain: "herdlog-ranch.firebaseapp.com",
+      projectId: "herdlog-ranch",
+      storageBucket: "herdlog-ranch.firebasestorage.app",
+      messagingSenderId: "521377107714",
+      appId: "1:521377107714:web:226545005390629852fc1b"
+    };
+
+    let auth = null;
+    let db = null;
+    let unsubscribeDoc = null;
+
+    window.cloudBridge = {
+      enabled: Boolean(firebaseConfig.apiKey),
+      init: async () => {
+        if (!firebaseConfig.apiKey) return false;
+        try {
+          const app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          await setPersistence(auth, browserLocalPersistence);
+          db = getFirestore(app);
+          try { await enableIndexedDbPersistence(db); } catch (e) {}
+
+          onAuthStateChanged(auth, (user) => {
+            if (user) {
+              const savedRanch = localStorage.getItem("herdlog_ranch_id") || user.uid;
+              localStorage.setItem("herdlog_session_mode", "cloud");
+              localStorage.setItem("herdlog_user_email", user.email || "");
+              localStorage.setItem("herdlog_ranch_id", savedRanch);
+              window.onCloudReady(user.email, savedRanch);
+              window.cloudBridge.subscribe(savedRanch);
+            }
+          });
+          return true;
+        } catch (err) {
+          console.warn("Firebase init skipped:", err);
+          return false;
+        }
+      },
+      signIn: async (email, pass, ranchId) => {
+        const cred = await signInWithEmailAndPassword(auth, email, pass);
+        const rid = (ranchId || "").trim() || cred.user.uid;
+        localStorage.setItem("herdlog_ranch_id", rid);
+        localStorage.setItem("herdlog_session_mode", "cloud");
+        return rid;
+      },
+      signUp: async (email, pass, ranchId) => {
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        const rid = (ranchId || "").trim() || cred.user.uid;
+        localStorage.setItem("herdlog_ranch_id", rid);
+        localStorage.setItem("herdlog_session_mode", "cloud");
+        return rid;
+      },
+      subscribe: (ranchId) => {
+        if (!db || !ranchId) return;
+        if (unsubscribeDoc) unsubscribeDoc();
+        unsubscribeDoc = onSnapshot(doc(db, "herds", ranchId), (snap) => {
+          if (snap.exists()) {
+            window.applyRemoteState(snap.data());
+          } else {
+            window.cloudBridge.push(ranchId, window.appState);
+          }
+        });
+      },
+      push: async (ranchId, state) => {
+        if (!db || !ranchId) return;
+        try {
+          await setDoc(doc(db, "herds", ranchId), {
+            ...state,
+            updatedAt: new Date().toISOString()
+          });
+        } catch (e) {
+          console.warn("Offline queued:", e);
+        }
+      },
+      signOut: async () => {
+        if (unsubscribeDoc) unsubscribeDoc();
+        if (auth) await signOut(auth);
+      }
+    };
+
+    window.cloudBridge.init();
+  </script>
+
+  <script>
+    /* ============================================================
+1. PWA ICON, MANIFEST & OFFLINE SERVICE WORKER SETUP
+       ============================================================ */
+    (function setupPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="112" fill="#1b4332"/>
+        <path d="M176 96 L336 96 L384 192 L368 416 Q368 436 348 436 L164 436 Q144 436 144 416 L128 192 Z" fill="#f59e0b" stroke="#ffffff" stroke-width="16"/>
+        <circle cx="256" cy="146" r="22" fill="#1b4332" stroke="#ffffff" stroke-width="8"/>
+        <text x="256" y="315" font-family="Arial, sans-serif" font-weight="900" font-size="112" fill="#1c241e" text-anchor="middle">HL</text>
+      </svg>`;
+      const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
+      document.getElementById("favicon-link").href = iconUrl;
+      document.getElementById("apple-touch-icon").href = iconUrl;
+
+      const manifest = {
+        name: "HerdLog — Cow-Calf Manager",
+        short_name: "HerdLog",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#f4f6f3",
+        theme_color: "#1b4332",
+        icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml" }]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+      document.getElementById("dynamic-manifest").href = URL.createObjectURL(manifestBlob);
+
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      if (isMobile && !isStandalone && !localStorage.getItem("herdlog_hide_install")) {
+        document.getElementById("installBanner").style.display = "flex";
+      }
+
+      if ("serviceWorker" in navigator && location.protocol === "https:") {
+        const swCode = `
+          const CACHE = "herdlog-shell-v5";
+          self.addEventListener("install", (e) => {
+            e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"])));
+            self.skipWaiting();
+          });
+          self.addEventListener("fetch", (e) => {
+            if (e.request.method !== "GET") return;
+            e.respondWith(
+              fetch(e.request).then((res) => {
+                const copy = res.clone();
+                caches.open(CACHE).then((c) => c.put(e.request, copy));
+                return res;
+              }).catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: "application/javascript" });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+    })();
+
+    /* ============================================================
+2. TREATMENT CATALOG, TAG SORTING & STATE MANAGEMENT
+       ============================================================ */
+    const TREATMENT_PRESETS = [
+      { id: "multimin", name: "Multimin 90", defaultDose: "6", hint: "Sub-Q • 1 mL/100 lb (<1yr), 1 mL/150 lb (1-2yr), 1 mL/200 lb (>2yr)" },
+      { id: "banamine", name: "Banamine", defaultDose: "10", hint: "IV (or Transdermal) • Check label weight rate" },
+      { id: "triangle10", name: "Triangle 10", defaultDose: "5", hint: "IM or Sub-Q • 5 mL standard dose" },
+      { id: "vision7", name: "20/20 Vision 7 w/ Spur", defaultDose: "2", hint: "Sub-Q • 2 mL standard dose" },
+      { id: "pouron", name: "Pour-On Dewormer", defaultDose: "25", hint: "Topical • Weight-based mL" }
+    ];
+
+    function getTagSortNumber(tag = "") {
+      const clean = String(tag).trim();
+      const tail = clean.length > 1 ? clean.slice(1) : clean;
+      const match = tail.match(/\d+/);
+      return match ? parseInt(match[0], 10) : Number.MAX_SAFE_INTEGER;
+    }
+
+    function compareAnimalsByTailTag(a, b) {
+      const numA = getTagSortNumber(a.tag);
+      const numB = getTagSortNumber(b.tag);
+      if (numA !== numB) return numA - numB;
+      return String(a.tag).localeCompare(String(b.tag), undefined, { numeric: true });
+    }
+
+    function renderTreatmentPicker(containerId, prefix) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = TREATMENT_PRESETS.map(tx => `
+        <div class="tx-row" id="${prefix}_row_${tx.id}">
+          <label class="tx-check-label">
+            <input type="checkbox" id="${prefix}_chk_${tx.id}" onchange="toggleTxRow('${prefix}', '${tx.id}')" />
+            <span>
+              <strong>${escapeHtml(tx.name)}</strong>
+              <span class="tx-hint">${escapeHtml(tx.hint)}</span>
+            </span>
+          </label>
+          <div class="tx-dose-wrap">
+            <input type="number" step="0.1" id="${prefix}_dose_${tx.id}" value="${tx.defaultDose}" disabled />
+            <span class="tx-unit">mL</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function toggleTxRow(prefix, txId) {
+      const chk = document.getElementById(`${prefix}_chk_${txId}`);
+      const doseInput = document.getElementById(`${prefix}_dose_${txId}`);
+      const row = document.getElementById(`${prefix}_row_${txId}`);
+      doseInput.disabled = !chk.checked;
+      row.classList.toggle("checked", chk.checked);
+      if (chk.checked) doseInput.focus();
+    }
+
+    function collectSelectedTreatments(prefix, customNameId, customDoseId) {
+      const selected = [];
+      TREATMENT_PRESETS.forEach(tx => {
+        const chk = document.getElementById(`${prefix}_chk_${tx.id}`);
+        if (chk && chk.checked) {
+          const dose = document.getElementById(`${prefix}_dose_${tx.id}`).value.trim();
+          selected.push({
+            treatment: tx.name,
+            dosage: dose ? `${dose} mL` : ""
+          });
+        }
+      });
+      const customName = document.getElementById(customNameId).value.trim();
+      const customDose = document.getElementById(customDoseId).value.trim();
+      if (customName) {
+        selected.push({
+          treatment: customName,
+          dosage: customDose ? `${customDose} mL` : ""
+        });
+      }
+      return selected;
+    }
+
+    const STORAGE_KEY = "herdlog_state_v3";
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+
+    function defaultSampleData() {
+      return {
+        isSample: true,
+        animals: [
+          { id: "a1", tag: "402", eid: "840003214590402", type: "Cow", sex: "Female", pasture: "Home Place", birthDate: "2021-03-14", dam: "118", sire: "Angus Sire", status: "Active", pregStatus: "Bred", dueDate: "2027-03-10", notes: "Black baldy, great udder" },
+          { id: "a2", tag: "409", eid: "840003214590409", type: "Cow", sex: "Female", pasture: "Home Place", birthDate: "2020-02-22", dam: "94", sire: "Hereford Sire", status: "Active", pregStatus: "Bred", dueDate: "2027-03-18", notes: "Calm temperament" },
+          { id: "a3", tag: "515", eid: "840003214590515", type: "Heifer", sex: "Female", pasture: "Heifer Lot", birthDate: "2025-03-04", dam: "402", sire: "Multi-Sire (3 Bulls)", status: "Active", pregStatus: "Bred", dueDate: "2027-02-25", notes: "CAIP replacement heifer" },
+          { id: "a4", tag: "601", eid: "", type: "Calf", sex: "Steer", pasture: "Home Place", birthDate: "2026-03-08", dam: "402", sire: "Multi-Sire (3 Bulls)", status: "Active", pregStatus: "", dueDate: "", notes: "Weaned, Triangle 10 + 20/20 Vision 7" },
+          { id: "a5", tag: "602", eid: "", type: "Calf", sex: "Heifer", pasture: "Home Place", birthDate: "2026-03-19", dam: "409", sire: "Multi-Sire (3 Bulls)", status: "Active", pregStatus: "", dueDate: "", notes: "Strong growth" },
+          { id: "a6", tag: "101", eid: "", type: "Bull", sex: "Bull", pasture: "Home Place", birthDate: "2022-01-15", dam: "", sire: "Registered Black Angus", status: "Active", pregStatus: "", dueDate: "", notes: "Main herd bull #1" },
+          { id: "a7", tag: "205", eid: "", type: "Bull", sex: "Bull", pasture: "Heifer Lot", birthDate: "2024-02-10", dam: "", sire: "Calving-Ease Angus", status: "Active", pregStatus: "", dueDate: "", notes: "Dedicated heifer bull" }
+        ],
+        healthLogs: [
+          { id: "h1", animalId: "a1", tag: "402", type: "Vaccine / Treatment", treatment: "Triangle 10", dosage: "5 mL", date: "2026-10-12", detail: "Triangle 10 (5 mL) — Sub-Q neck" },
+          { id: "h1b", animalId: "a1", tag: "402", type: "Vaccine / Treatment", treatment: "20/20 Vision 7 w/ Spur", dosage: "2 mL", date: "2026-10-12", detail: "20/20 Vision 7 w/ Spur (2 mL) — Sub-Q neck" },
+          { id: "h2", animalId: "a1", tag: "402", type: "Preg Check", treatment: "Preg Check", dosage: "", date: "2026-10-12", detail: "Bred (~135 days)" }
+        ],
+        bullGroups: [
+          { id: "bg1", type: "Multi-Sire", pasture: "Home Place", sires: "Multi-Sire (3 Bulls)", startDate: "2026-05-25", endDate: "2026-08-05" },
+          { id: "bg2", type: "Single-Sire", pasture: "Heifer Lot", sires: "Bull #205 (Calving-Ease Angus)", startDate: "2026-05-15", endDate: "2026-07-15" }
+        ],
+        rollCallChecked: {},
+        rollCallLogs: [],
+        sales: [],
+        deaths: []
+      };
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return defaultSampleData();
+    }
+
+    window.appState = loadLocalState();
+    let currentFilter = "all";
+    let bulkMode = false;
+    let selectedIds = new Set();
+    let activeProfileId = null;
+
+    function persistState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(window.appState));
+      const mode = localStorage.getItem("herdlog_session_mode");
+      const ranchId = localStorage.getItem("herdlog_ranch_id");
+      if (mode === "cloud" && ranchId && window.cloudBridge) {
+        window.cloudBridge.push(ranchId, window.appState);
+      }
+      renderAll();
+    }
+
+    window.applyRemoteState = (remote) => {
+      if (!remote || !remote.animals) return;
+      window.appState = {
+        ...window.appState,
+        ...remote
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(window.appState));
+      renderAll();
+    };
+
+    /* ============================================================
+3. AUTHENTICATION & STAY-LOGGED-IN FLOW
+       ============================================================ */
+    function initSession() {
+      const mode = localStorage.getItem("herdlog_session_mode");
+      const savedEmail = localStorage.getItem("herdlog_user_email") || "";
+      const savedRanch = localStorage.getItem("herdlog_ranch_id") || "";
+
+      if (mode === "local") {
+        document.getElementById("authScreen").classList.add("hidden");
+        updateSyncUI("Local Offline", "Device Storage", "Local Only", "local");
+      } else if (mode === "cloud") {
+        document.getElementById("authScreen").classList.add("hidden");
+        updateSyncUI("Cloud Ready", savedEmail || "Signed In", savedRanch, "online");
+      }
+      renderAll();
+    }
+
+    window.onCloudReady = (email, ranchId) => {
+      document.getElementById("authScreen").classList.add("hidden");
+      updateSyncUI("Synced", email, ranchId, "online");
+    };
+
+    async function handleAuth(action) {
+      const email = document.getElementById("authEmail").value.trim();
+      const pass = document.getElementById("authPass").value;
+      const ranchId = document.getElementById("authRanchId").value.trim();
+      const errBox = document.getElementById("authError");
+      errBox.textContent = "";
+
+      if (!email || !pass) {
+        errBox.textContent = "Please enter an email and password.";
+        return;
+      }
+
+      if (!window.cloudBridge || !window.cloudBridge.enabled) {
+        const rid = ranchId || email.toLowerCase();
+        localStorage.setItem("herdlog_session_mode", "local");
+        localStorage.setItem("herdlog_user_email", email);
+        localStorage.setItem("herdlog_ranch_id", rid);
+        document.getElementById("authScreen").classList.add("hidden");
+        updateSyncUI("Saved on Device", email, rid, "local");
+        return;
+      }
+
+      try {
+        const rid = action === "signup"
+          ? await window.cloudBridge.signUp(email, pass, ranchId)
+          : await window.cloudBridge.signIn(email, pass, ranchId);
+        document.getElementById("authScreen").classList.add("hidden");
+        updateSyncUI("Synced", email, rid, "online");
+      } catch (err) {
+        errBox.textContent = err.message || "Authentication failed.";
+      }
+    }
+
+    function continueLocalMode() {
+      localStorage.setItem("herdlog_session_mode", "local");
+      localStorage.setItem("herdlog_user_email", "Offline User");
+      localStorage.setItem("herdlog_ranch_id", "local-device");
+      document.getElementById("authScreen").classList.add("hidden");
+      updateSyncUI("Device Only", "Offline User", "Local Storage", "local");
+    }
+
+    async function signOutUser() {
+      if (!confirm("Sign out of this device?")) return;
+      localStorage.removeItem("herdlog_session_mode");
+      if (window.cloudBridge) await window.cloudBridge.signOut();
+      document.getElementById("authScreen").classList.remove("hidden");
+    }
+
+    function updateSyncUI(statusText, userText, ranchText, dotType) {
+      document.getElementById("syncStatusText").textContent = statusText;
+      document.getElementById("syncModeDetail").textContent = statusText;
+      document.getElementById("syncUserDetail").textContent = userText;
+      document.getElementById("syncRanchDetail").textContent = ranchText;
+      const dot = document.getElementById("syncDot");
+      dot.className = "dot" + (dotType === "local" ? " local" : (!navigator.onLine ? " offline" : ""));
+    }
+
+    window.addEventListener("online", () => {
+      if (localStorage.getItem("herdlog_session_mode") === "cloud") {
+        document.getElementById("syncStatusText").textContent = "Synced";
+        document.getElementById("syncDot").className = "dot";
+      }
+    });
+    window.addEventListener("offline", () => {
+      document.getElementById("syncStatusText").textContent = "Offline (Saved)";
+      document.getElementById("syncDot").className = "dot offline";
+    });
+
+    /* ============================================================
+4. NAVIGATION & MODALS
+       ============================================================ */
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-view").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("active"));
+      document.getElementById("tab-" + tabName).classList.add("active");
+      document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add("active");
+      if (tabName === "rollcall") renderRollCall();
+      if (tabName === "calving") renderCalving();
+      if (tabName === "sales") renderSalesAndLoss();
+    }
+
+    function openModal(id) {
+      if (id === "addAnimalModal") document.getElementById("newBirthDate").value = todayStr();
+      if (id === "addCalfModal") {
+        document.getElementById("calfDate").value = todayStr();
+        populateDamDatalist();
+      }
+      if (id === "bullGroupModal") document.getElementById("bgStartDate").value = todayStr();
+      if (id === "bulkHealthModal") {
+        document.getElementById("bulkHealthDate").value = todayStr();
+        document.getElementById("bulkHealthType").value = "Vaccine / Treatment";
+        document.getElementById("bulkCustomTxName").value = "";
+        document.getElementById("bulkCustomTxDose").value = "";
+        document.getElementById("bulkHealthDetail").value = "";
+        renderTreatmentPicker("bulkTxList", "bulk");
+        toggleBulkTxPicker();
+      }
+      if (id === "strayModal") populateStraySelect();
+      if (id === "recordSaleModal") {
+        document.getElementById("saleDate").value = todayStr();
+        populateSaleAnimalSelect();
+      }
+      if (id === "deathLossModal") {
+        document.getElementById("deathDate").value = todayStr();
+        populateDeathAnimalSelect();
+      }
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function openInstallGuide() { openModal("installGuideModal"); }
+    function dismissInstallBanner() {
+      localStorage.setItem("herdlog_hide_install", "1");
+      document.getElementById("installBanner").style.display = "none";
+    }
+
+    function clearSampleData() {
+      if (!confirm("Clear all sample data and start with an empty herd?")) return;
+      window.appState = {
+        isSample: false,
+        animals: [],
+        healthLogs: [],
+        bullGroups: [],
+        rollCallChecked: {},
+        rollCallLogs: [],
+        sales: [],
+        deaths: []
+      };
+      selectedIds.clear();
+      persistState();
+    }
+
+    /* ============================================================
+5. HERD INVENTORY & BULK ACTIONS
+       ============================================================ */
+    function getPastures() {
+      const set = new Set();
+      window.appState.animals.forEach(a => {
+        if (a.status === "Active" && a.pasture) set.add(a.pasture);
+      });
+      return Array.from(set).sort();
+    }
+
+    function renderAll() {
+      document.getElementById("sampleBanner").style.display = window.appState.isSample ? "flex" : "none";
+
+      const active = window.appState.animals.filter(a => a.status === "Active");
+      document.getElementById("statCows").textContent = active.filter(a => a.type === "Cow" || a.type === "Heifer").length;
+      document.getElementById("statCalves").textContent = active.filter(a => a.type === "Calf").length;
+      document.getElementById("statBulls").textContent = active.filter(a => a.type === "Bull").length;
+      document.getElementById("statPreg").textContent = active.filter(a => a.pregStatus === "Bred").length;
+      document.getElementById("headerSubtitle").textContent = `${active.length} Active Head`;
+
+      const pastures = getPastures();
+      const pf = document.getElementById("pastureFilter");
+      const curPf = pf.value;
+      pf.innerHTML = `<option value="all">All Pastures (${pastures.length})</option>` +
+        pastures.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      if (pastures.includes(curPf)) pf.value = curPf;
+
+      document.getElementById("pastureDatalist").innerHTML =
+        pastures.map(p => `<option value="${escapeHtml(p)}">`).join("");
+
+      renderHerd();
+      if (document.getElementById("tab-calving").classList.contains("active")) {
+        renderCalving();
+      }
+    }
+
+    function setHerdFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll("#typePills .pill").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderHerd();
+    }
+
+    function toggleBulkMode() {
+      bulkMode = !bulkMode;
+      selectedIds.clear();
+      document.getElementById("bulkToggleBtn").textContent = bulkMode ? "Done" : "Bulk";
+      document.getElementById("bulkBar").style.display = bulkMode ? "block" : "none";
+      updateBulkLabel();
+      renderHerd();
+    }
+
+    function updateBulkLabel() {
+      document.getElementById("bulkCountLabel").textContent = `${selectedIds.size} selected`;
+    }
+
+    function getFilteredAnimals() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const pFilter = document.getElementById("pastureFilter").value;
+
+      return window.appState.animals
+        .filter(a => {
+          if (currentFilter === "inactive") {
+            if (a.status === "Active") return false;
+          } else {
+            if (a.status !== "Active") return false;
+            if (currentFilter === "all") {
+              if (a.type === "Calf") return false;
+            } else if (a.type !== currentFilter) {
+              return false;
+            }
+          }
+          if (pFilter !== "all" && a.pasture !== pFilter) return false;
+          if (q) {
+            const hay = `${a.tag} ${a.eid} ${a.pasture} ${a.sire} ${a.dam} ${a.notes}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort(compareAnimalsByTailTag);
+    }
+
+    function selectAllVisible() {
+      getFilteredAnimals().forEach(a => selectedIds.add(a.id));
+      updateBulkLabel();
+      renderHerd();
+    }
+
+    function renderHerd() {
+      const list = getFilteredAnimals();
+      const container = document.getElementById("herdList");
+      if (!list.length) {
+        container.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No animals match this filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(a => {
+        const badgeClass = a.status !== "Active" ? a.status.toLowerCase() : a.type.toLowerCase();
+        const isSel = selectedIds.has(a.id);
+        let rightChip = "";
+        if (a.status !== "Active") {
+          rightChip = `<span class="status-chip ${a.status.toLowerCase()}">${a.status}</span>`;
+        } else if (a.pregStatus === "Bred") {
+          rightChip = `<span class="status-chip preg">Bred</span>`;
+        } else if (a.pregStatus === "Open") {
+          rightChip = `<span class="status-chip open">Open</span>`;
+        } else {
+          rightChip = `<span class="status-chip">${escapeHtml(a.type)}</span>`;
+        }
+
+        return `
+          <div class="animal-item ${isSel ? "selected" : ""}" onclick="handleAnimalClick('${a.id}')">
+            <div class="tag-badge ${badgeClass}">#${escapeHtml(a.tag)}</div>
+            <div class="animal-meta">
+              <div class="animal-title">${escapeHtml(a.type)} • ${escapeHtml(a.pasture || "Unassigned")}</div>
+              <div class="animal-sub">
+                ${a.dam ? `Dam #${escapeHtml(a.dam)} • ` : ""}
+                ${a.sire ? `Sire: ${escapeHtml(a.sire)}` : (a.notes ? escapeHtml(a.notes) : "")}
+              </div>
+            </div>
+            ${rightChip}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function handleAnimalClick(id) {
+      if (bulkMode) {
+        if (selectedIds.has(id)) selectedIds.delete(id);
+        else selectedIds.add(id);
+        updateBulkLabel();
+        renderHerd();
+        return;
+      }
+      openAnimalProfile(id);
+    }
+
+    function saveNewAnimal() {
+      const tag = document.getElementById("newTag").value.trim();
+      if (!tag) return alert("Ear Tag # is required.");
+      window.appState.animals.unshift({
+        id: "id_" + Date.now(),
+        tag,
+        eid: document.getElementById("newEid").value.trim(),
+        type: document.getElementById("newType").value,
+        sex: document.getElementById("newSex").value,
+        pasture: document.getElementById("newPasture").value.trim() || "Home Place",
+        birthDate: document.getElementById("newBirthDate").value,
+        dam: document.getElementById("newDam").value.trim(),
+        sire: document.getElementById("newSire").value.trim(),
+        status: "Active",
+        pregStatus: "",
+        dueDate: "",
+        notes: document.getElementById("newNotes").value.trim()
+      });
+      document.getElementById("newTag").value = "";
+      document.getElementById("newEid").value = "";
+      document.getElementById("newNotes").value = "";
+      closeModal("addAnimalModal");
+      persistState();
+    }
+
+    function openAnimalProfile(id) {
+      const a = window.appState.animals.find(x => x.id === id);
+      if (!a) return;
+      activeProfileId = id;
+      document.getElementById("profTitle").textContent = `Tag #${a.tag} (${a.type})`;
+
+      const promoteBtn = document.getElementById("profPromoteBtn");
+      if (promoteBtn) {
+        promoteBtn.style.display = (a.status === "Active" && a.type === "Calf" && a.sex === "Heifer") ? "inline-flex" : "none";
+      }
+
+      document.getElementById("profDetails").innerHTML = `
+        <div class="kv-row"><span>Status</span><span>${escapeHtml(a.status)}</span></div>
+        <div class="kv-row"><span>Pasture</span><span>${escapeHtml(a.pasture || "—")}</span></div>
+        <div class="kv-row"><span>Sex / Class</span><span>${escapeHtml(a.sex)} / ${escapeHtml(a.type)}</span></div>
+        <div class="kv-row"><span>840 EID</span><span>${escapeHtml(a.eid || "—")}</span></div>
+        <div class="kv-row"><span>Birth Date</span><span>${escapeHtml(a.birthDate || "—")}</span></div>
+        <div class="kv-row"><span>Dam / Sire</span><span>${escapeHtml(a.dam || "—")} / ${escapeHtml(a.sire || "—")}</span></div>
+        <div class="kv-row"><span>Preg Status</span><span>${escapeHtml(a.pregStatus || "—")} ${a.dueDate ? `(Due ${a.dueDate})` : ""}</span></div>
+        ${a.saleInfo ? `<div class="kv-row"><span>Sale Info</span><span>${escapeHtml(a.saleInfo)}</span></div>` : ""}
+        ${a.deathInfo ? `<div class="kv-row"><span>Death Loss</span><span>${escapeHtml(a.deathInfo)}</span></div>` : ""}
+        <div class="kv-row"><span>Notes</span><span>${escapeHtml(a.notes || "—")}</span></div>
+      `;
+
+      const calves = window.appState.animals.filter(c => c.dam === a.tag);
+      document.getElementById("profCalves").innerHTML = calves.length
+        ? calves.map(c => `<div class="history-box"><strong>Calf #${escapeHtml(c.tag)}</strong> (${c.sex}) • Born ${c.birthDate || "—"} • Sire: ${escapeHtml(c.sire || "—")}</div>`).join("")
+        : `<div style="font-size:13px;color:var(--muted);">No linked calves recorded.</div>`;
+
+      const logs = window.appState.healthLogs.filter(h => h.animalId === a.id || h.tag === a.tag);
+      document.getElementById("profHistory").innerHTML = logs.length
+        ? logs.map(h => `<div class="history-box"><strong>${h.date} — ${escapeHtml(h.treatment || h.type)}</strong>${h.dosage ? ` <span class="status-chip preg">${escapeHtml(h.dosage)}</span>` : ""}<br>${escapeHtml(h.detail)}</div>`).join("")
+        : `<div style="font-size:13px;color:var(--muted);">No health or preg records yet.</div>`;
+
+      openModal("profileModal");
+    }
+
+    function promoteCalfToHeifer(idOverride) {
+      const targetId = idOverride || activeProfileId;
+      const a = window.appState.animals.find(x => x.id === targetId);
+      if (!a) return;
+      if (!confirm(`Move Calf #${a.tag} into your Replacement Heifers list?`)) return;
+      a.type = "Heifer";
+      a.sex = "Female";
+      persistState();
+      if (!idOverride) openAnimalProfile(a.id);
+      renderCalving();
+    }
+
+    function openProfileAction(action) {
+      if (action === "health") {
+        document.getElementById("healthType").value = "Vaccine / Treatment";
+        document.getElementById("healthDate").value = todayStr();
+        document.getElementById("singleCustomTxName").value = "";
+        document.getElementById("singleCustomTxDose").value = "";
+        document.getElementById("healthDetail").value = "";
+        renderTreatmentPicker("singleTxList", "single");
+        togglePregFields();
+        openModal("healthModal");
+      } else if (action === "move") {
+        const a = window.appState.animals.find(x => x.id === activeProfileId);
+        const nextP = prompt("Enter new pasture name:", a ? a.pasture : "");
+        if (nextP && a) {
+          a.pasture = nextP.trim();
+          persistState();
+          openAnimalProfile(a.id);
+        }
+      }
+    }
+
+    function togglePregFields() {
+      const val = document.getElementById("healthType").value;
+      const isPreg = val === "Preg Check";
+      const isTx = val === "Vaccine / Treatment";
+      document.getElementById("pregResultCol").style.display = isPreg ? "block" : "none";
+      document.getElementById("dueDateCol").style.display = isPreg ? "block" : "none";
+      document.getElementById("singleTxPickerWrap").style.display = isTx ? "block" : "none";
+      document.getElementById("healthDetailLabel").textContent =
+        val === "Weight" ? "Weight (lbs) & Notes *" : "Notes / Route / Serial # (Optional)";
+      document.getElementById("healthDetail").placeholder =
+        val === "Weight" ? "e.g. 645 lbs weaning weight" : "e.g. Sub-Q neck, IV, lot #";
+    }
+
+    function toggleBulkTxPicker() {
+      const isTx = document.getElementById("bulkHealthType").value === "Vaccine / Treatment";
+      document.getElementById("bulkTxPickerWrap").style.display = isTx ? "block" : "none";
+    }
+
+    function saveHealthRecord() {
+      const a = window.appState.animals.find(x => x.id === activeProfileId);
+      if (!a) return;
+      const type = document.getElementById("healthType").value;
+      const date = document.getElementById("healthDate").value || todayStr();
+      const note = document.getElementById("healthDetail").value.trim();
+
+      if (type === "Vaccine / Treatment") {
+        const selectedTxs = collectSelectedTreatments("single", "singleCustomTxName", "singleCustomTxDose");
+        if (!selectedTxs.length && !note) {
+          return alert("Select at least one treatment (or enter a custom treatment/note).");
+        }
+        if (selectedTxs.length) {
+          selectedTxs.forEach((item, idx) => {
+            const summary = `${item.treatment}${item.dosage ? ` (${item.dosage})` : ""}${note ? ` — ${note}` : ""}`;
+            window.appState.healthLogs.unshift({
+              id: `h_${Date.now()}_${idx}`,
+              animalId: a.id,
+              tag: a.tag,
+              type,
+              treatment: item.treatment,
+              dosage: item.dosage,
+              date,
+              detail: summary
+            });
+          });
+        } else {
+          window.appState.healthLogs.unshift({
+            id: "h_" + Date.now(),
+            animalId: a.id,
+            tag: a.tag,
+            type,
+            treatment: note,
+            dosage: "",
+            date,
+            detail: note
+          });
+        }
+      } else if (type === "Preg Check") {
+        const pStatus = document.getElementById("pregStatus").value;
+        const due = document.getElementById("healthDueDate").value;
+        a.pregStatus = pStatus;
+        if (due) a.dueDate = due;
+        const detail = `${pStatus}${due ? " (Due " + due + ")" : ""}${note ? " — " + note : ""}`;
+        window.appState.healthLogs.unshift({
+          id: "h_" + Date.now(),
+          animalId: a.id,
+          tag: a.tag,
+          type,
+          treatment: "Preg Check",
+          dosage: "",
+          date,
+          detail
+        });
+      } else {
+        if (!note) return alert("Enter weight details.");
+        window.appState.healthLogs.unshift({
+          id: "h_" + Date.now(),
+          animalId: a.id,
+          tag: a.tag,
+          type,
+          treatment: "Weight Check",
+          dosage: "",
+          date,
+          detail: note
+        });
+      }
+
+      document.getElementById("healthDetail").value = "";
+      closeModal("healthModal");
+      persistState();
+      openAnimalProfile(a.id);
+    }
+
+    function deleteCurrentAnimal() {
+      if (!activeProfileId || !confirm("Delete this animal record permanently?")) return;
+      window.appState.animals = window.appState.animals.filter(x => x.id !== activeProfileId);
+      closeModal("profileModal");
+      persistState();
+    }
+
+    function executeBulkMove() {
+      const dest = document.getElementById("bulkMovePasture").value.trim();
+      if (!dest) return alert("Enter a pasture name.");
+      window.appState.animals.forEach(a => {
+        if (selectedIds.has(a.id)) a.pasture = dest;
+      });
+      closeModal("bulkMoveModal");
+      toggleBulkMode();
+      persistState();
+    }
+
+    function executeBulkHealth() {
+      if (!selectedIds.size) return alert("No animals selected.");
+      const type = document.getElementById("bulkHealthType").value;
+      const date = document.getElementById("bulkHealthDate").value || todayStr();
+      const note = document.getElementById("bulkHealthDetail").value.trim();
+
+      if (type === "Vaccine / Treatment") {
+        const selectedTxs = collectSelectedTreatments("bulk", "bulkCustomTxName", "bulkCustomTxDose");
+        if (!selectedTxs.length && !note) {
+          return alert("Select at least one treatment (or enter a custom treatment/note).");
+        }
+        window.appState.animals.forEach(a => {
+          if (!selectedIds.has(a.id)) return;
+          if (selectedTxs.length) {
+            selectedTxs.forEach((item, idx) => {
+              const summary = `${item.treatment}${item.dosage ? ` (${item.dosage})` : ""}${note ? ` — ${note}` : ""}`;
+              window.appState.healthLogs.unshift({
+                id: `h_${Date.now()}_${a.id}_${idx}`,
+                animalId: a.id,
+                tag: a.tag,
+                type,
+                treatment: item.treatment,
+                dosage: item.dosage,
+                date,
+                detail: summary
+              });
+            });
+          } else {
+            window.appState.healthLogs.unshift({
+              id: `h_${Date.now()}_${a.id}`,
+              animalId: a.id,
+              tag: a.tag,
+              type,
+              treatment: note,
+              dosage: "",
+              date,
+              detail: note
+            });
+          }
+        });
+      } else {
+        window.appState.animals.forEach(a => {
+          if (!selectedIds.has(a.id)) return;
+          if (type === "Preg Check - Bred") a.pregStatus = "Bred";
+          if (type === "Preg Check - Open") a.pregStatus = "Open";
+          window.appState.healthLogs.unshift({
+            id: `h_${Date.now()}_${a.id}`,
+            animalId: a.id,
+            tag: a.tag,
+            type,
+            treatment: type,
+            dosage: "",
+            date,
+            detail: note || type
+          });
+        });
+      }
+
+      closeModal("bulkHealthModal");
+      toggleBulkMode();
+      persistState();
+    }
+
+    /* ============================================================
+6. PASTURE ROLL CALL / CHECK-OFF SHEET
+       ============================================================ */
+    function renderRollCall() {
+      const pastures = getPastures();
+      const sel = document.getElementById("rollPastureSelect");
+      const prev = sel.value;
+      sel.innerHTML = `<option value="ALL">All Active Pastures</option>` +
+        pastures.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      if (prev && (prev === "ALL" || pastures.includes(prev))) sel.value = prev;
+
+      const targetPasture = sel.value;
+      const animals = window.appState.animals
+        .filter(a => a.status === "Active" && (targetPasture === "ALL" || a.pasture === targetPasture))
+        .sort(compareAnimalsByTailTag);
+
+      let checkedCount = 0;
+      document.getElementById("rollCallGrid").innerHTML = animals.map(a => {
+        const isChecked = Boolean(window.appState.rollCallChecked[a.id]);
+        if (isChecked) checkedCount++;
+        return `
+          <div class="roll-tile ${isChecked ? "checked" : ""}" onclick="toggleRollAnimal('${a.id}')">
+            <div class="roll-tag">${isChecked ? "✓ " : ""}#${escapeHtml(a.tag)}</div>
+            <div class="roll-type">${escapeHtml(a.type)}</div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("rollCounterBadge").textContent = `${checkedCount} / ${animals.length} Checked`;
+
+      document.getElementById("rollHistoryList").innerHTML = window.appState.rollCallLogs.length
+        ? window.appState.rollCallLogs.map(l => `
+            <div class="history-box">
+              <strong>${l.date} — ${escapeHtml(l.pasture)} (${l.counted}/${l.expected} head)</strong>
+              ${l.missingTags ? `<div style="color:var(--danger);margin-top:2px;">Missing: ${escapeHtml(l.missingTags)}</div>` : `<div style="color:var(--success);">All accounted for</div>`}
+            </div>
+          `).join("")
+        : `<div style="font-size:13px;color:var(--muted);">No saved counts yet.</div>`;
+    }
+
+    function toggleRollAnimal(id) {
+      if (window.appState.rollCallChecked[id]) delete window.appState.rollCallChecked[id];
+      else window.appState.rollCallChecked[id] = true;
+      persistState();
+      renderRollCall();
+    }
+
+    function checkTagInRollCall() {
+      const input = document.getElementById("rollTagInput");
+      const tag = input.value.trim().toLowerCase();
+      if (!tag) return;
+      const found = window.appState.animals.find(a => a.status === "Active" && a.tag.toLowerCase() === tag);
+      if (!found) {
+        alert(`Tag #${input.value.trim()} not found in active herd.`);
+        return;
+      }
+      window.appState.rollCallChecked[found.id] = true;
+      input.value = "";
+      persistState();
+      renderRollCall();
+    }
+
+    function populateStraySelect() {
+      const targetPasture = document.getElementById("rollPastureSelect").value;
+      const others = window.appState.animals.filter(a => a.status === "Active" && a.pasture !== targetPasture);
+      document.getElementById("strayAnimalSelect").innerHTML = others.map(a =>
+        `<option value="${a.id}">#${escapeHtml(a.tag)} (${escapeHtml(a.type)} — currently in ${escapeHtml(a.pasture)})</option>`
+      ).join("");
+    }
+
+    function pullStrayHere() {
+      const id = document.getElementById("strayAnimalSelect").value;
+      const targetPasture = document.getElementById("rollPastureSelect").value;
+      const a = window.appState.animals.find(x => x.id === id);
+      if (a && targetPasture !== "ALL") {
+        a.pasture = targetPasture;
+        window.appState.rollCallChecked[a.id] = true;
+      }
+      closeModal("strayModal");
+      persistState();
+      renderRollCall();
+    }
+
+    function resetRollCall() {
+      window.appState.rollCallChecked = {};
+      persistState();
+      renderRollCall();
+    }
+
+    function saveRollCallLog() {
+      const targetPasture = document.getElementById("rollPastureSelect").value;
+      const animals = window.appState.animals.filter(a =>
+        a.status === "Active" && (targetPasture === "ALL" || a.pasture === targetPasture)
+      );
+      const checked = animals.filter(a => window.appState.rollCallChecked[a.id]);
+      const missing = animals.filter(a => !window.appState.rollCallChecked[a.id]).map(a => "#" + a.tag);
+
+      window.appState.rollCallLogs.unshift({
+        id: "rc_" + Date.now(),
+        date: todayStr(),
+        pasture: targetPasture === "ALL" ? "All Active Pastures" : targetPasture,
+        counted: checked.length,
+        expected: animals.length,
+        missingTags: missing.join(", ")
+      });
+      persistState();
+      renderRollCall();
+    }
+
+    /* ============================================================
+7. CALVING & MULTI-SIRE VS HEIFER BULL GROUPS
+       ============================================================ */
+    function toggleBullGroupMode() {
+      const isSingle = document.getElementById("bgType").value === "Single-Sire";
+      document.getElementById("bgSireLabel").textContent = isSingle ? "Heifer Bull Tag / Name" : "Bulls in Field (Multi-Sire)";
+      document.getElementById("bgSires").placeholder = isSingle ? "e.g. Bull #205 (Calving-Ease Angus)" : "e.g. Multi-Sire (3 Bulls: #101, #102, #103)";
+    }
+
+    function addDays(dateStr, days) {
+      if (!dateStr) return "";
+      const d = new Date(dateStr + "T12:00:00");
+      d.setDate(d.getDate() + days);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function saveBullGroup() {
+      const pasture = document.getElementById("bgPasture").value.trim() || "Home Place";
+      const type = document.getElementById("bgType").value;
+      const sires = document.getElementById("bgSires").value.trim() || (type === "Multi-Sire" ? "Multi-Sire (3 Bulls)" : "Heifer Bull");
+      const startDate = document.getElementById("bgStartDate").value || todayStr();
+      const endDate = document.getElementById("bgEndDate").value;
+
+      window.appState.bullGroups.unshift({
+        id: "bg_" + Date.now(),
+        type,
+        pasture,
+        sires,
+        startDate,
+        endDate
+      });
+      closeModal("bullGroupModal");
+      persistState();
+      renderCalving();
+    }
+
+    function populateDamDatalist() {
+      const females = window.appState.animals
+        .filter(a => a.status === "Active" && (a.type === "Cow" || a.type === "Heifer"))
+        .sort(compareAnimalsByTailTag);
+      document.getElementById("damDatalist").innerHTML = females.map(f =>
+        `<option value="${escapeHtml(f.tag)}">${escapeHtml(f.type)} in ${escapeHtml(f.pasture)}</option>`
+      ).join("");
+    }
+
+    function autoFillCalfSire() {
+      const damTag = document.getElementById("calfDam").value.trim();
+      const dam = window.appState.animals.find(a => a.tag.toLowerCase() === damTag.toLowerCase());
+      if (!dam) return;
+      document.getElementById("calfPasture").value = dam.pasture || "";
+      const matchingGroup = window.appState.bullGroups.find(g => g.pasture.toLowerCase() === (dam.pasture || "").toLowerCase());
+      if (matchingGroup) {
+        document.getElementById("calfSire").value = matchingGroup.sires;
+      } else if (dam.type === "Heifer") {
+        document.getElementById("calfSire").value = "Heifer Bull (Single Sire)";
+      } else {
+        document.getElementById("calfSire").value = "Multi-Sire (3 Bulls)";
+      }
+    }
+
+    function saveNewCalf() {
+      const tag = document.getElementById("calfTag").value.trim();
+      if (!tag) return alert("Calf Tag # is required.");
+      const dam = document.getElementById("calfDam").value.trim();
+      const damObj = window.appState.animals.find(a => a.tag.toLowerCase() === dam.toLowerCase());
+      if (damObj) damObj.pregStatus = "";
+
+      window.appState.animals.unshift({
+        id: "calf_" + Date.now(),
+        tag,
+        eid: "",
+        type: "Calf",
+        sex: document.getElementById("calfSex").value,
+        pasture: document.getElementById("calfPasture").value.trim() || (damObj ? damObj.pasture : "Home Place"),
+        birthDate: document.getElementById("calfDate").value || todayStr(),
+        dam,
+        sire: document.getElementById("calfSire").value.trim() || "Multi-Sire (3 Bulls)",
+        status: "Active",
+        pregStatus: "",
+        dueDate: "",
+        notes: document.getElementById("calfNotes").value.trim()
+      });
+
+      document.getElementById("calfTag").value = "";
+      document.getElementById("calfNotes").value = "";
+      closeModal("addCalfModal");
+      persistState();
+      renderCalving();
+    }
+
+    function renderCalving() {
+      const activeCalves = window.appState.animals
+        .filter(a => a.status === "Active" && a.type === "Calf")
+        .sort((a, b) => (b.birthDate || "").localeCompare(a.birthDate || ""));
+
+      document.getElementById("calvingCalfBadge").textContent = `${activeCalves.length} Head`;
+      document.getElementById("calvingCalvesList").innerHTML = activeCalves.length
+        ? activeCalves.map(c => `
+            <div class="animal-item" onclick="openAnimalProfile('${c.id}')" style="margin-bottom:8px;">
+              <div class="tag-badge calf">#${escapeHtml(c.tag)}</div>
+              <div class="animal-meta">
+                <div class="animal-title">${escapeHtml(c.sex)} Calf • ${escapeHtml(c.pasture || "Unassigned")}</div>
+                <div class="animal-sub">
+                  ${c.dam ? `Dam #${escapeHtml(c.dam)} • ` : ""}Born: ${escapeHtml(c.birthDate || "—")}
+                  ${c.sire ? ` • Sire: ${escapeHtml(c.sire)}` : ""}
+                </div>
+              </div>
+              ${c.sex === "Heifer"
+                ? `<button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); promoteCalfToHeifer('${c.id}')">Keep Heifer</button>`
+                : `<span class="status-chip">${escapeHtml(c.sex)}</span>`}
+            </div>
+          `).join("")
+        : `<div style="font-size:13px;color:var(--muted);">No active calves logged yet. Tap "+ Log New Calf" above.</div>`;
+
+      document.getElementById("bullGroupsList").innerHTML = window.appState.bullGroups.length
+        ? window.appState.bullGroups.map(g => `
+            <div class="history-box">
+              <strong>${escapeHtml(g.pasture)} — ${escapeHtml(g.type)}</strong><br>
+              Sire(s): ${escapeHtml(g.sires)}<br>
+              Turnout: ${g.startDate} → Calving Starts (~283d): <strong>${addDays(g.startDate, 283)}</strong>
+            </div>
+          `).join("")
+        : `<div style="font-size:13px;color:var(--muted);">No bull turnout groups added yet.</div>`;
+
+      const bred = window.appState.animals
+        .filter(a => a.status === "Active" && a.pregStatus === "Bred")
+        .sort(compareAnimalsByTailTag);
+      document.getElementById("expectedCalvingList").innerHTML = bred.length
+        ? bred.map(b => `
+            <div class="history-box">
+              <strong>Tag #${escapeHtml(b.tag)} (${escapeHtml(b.type)})</strong> • ${escapeHtml(b.pasture)}<br>
+              Due Date: <strong>${b.dueDate || "Not set"}</strong>
+            </div>
+          `).join("")
+        : `<div style="font-size:13px;color:var(--muted);">No confirmed bred females with due dates.</div>`;
+    }
+
+    /* ============================================================
+8. SALES & DEATH LOSS TRACKING
+       ============================================================ */
+    function populateSaleAnimalSelect() {
+      const active = window.appState.animals
+        .filter(a => a.status === "Active")
+        .sort(compareAnimalsByTailTag);
+      document.getElementById("saleAnimalsSelect").innerHTML = active.map(a =>
+        `<option value="${a.id}">#${escapeHtml(a.tag)} — ${escapeHtml(a.type)} (${escapeHtml(a.sex)}, ${escapeHtml(a.pasture)})</option>`
+      ).join("");
+    }
+
+    function calcSaleTotal() {
+      const w = parseFloat(document.getElementById("saleWeight").value);
+      const p = parseFloat(document.getElementById("salePriceLb").value);
+      if (w > 0 && p > 0) {
+        document.getElementById("saleGross").value = (w * p).toFixed(2);
+      }
+    }
+
+    function saveSaleRecord() {
+      const sel = document.getElementById("saleAnimalsSelect");
+      const chosenIds = Array.from(sel.selectedOptions).map(o => o.value);
+      if (!chosenIds.length) return alert("Select at least one animal sold.");
+
+      const buyer = document.getElementById("saleBuyer").value.trim();
+      const gross = parseFloat(document.getElementById("saleGross").value) || 0;
+      const fees = parseFloat(document.getElementById("saleFees").value) || 0;
+      const weight = parseFloat(document.getElementById("saleWeight").value) || 0;
+      const date = document.getElementById("saleDate").value || todayStr();
+
+      if (!buyer) return alert("Enter where they sold / buyer.");
+
+      const net = gross - fees;
+      const perHead = (net / chosenIds.length).toFixed(2);
+      const tags = [];
+
+      window.appState.animals.forEach(a => {
+        if (chosenIds.includes(a.id)) {
+          a.status = "Sold";
+          a.saleInfo = `Sold ${date} at ${buyer} ($${perHead}/hd net)`;
+          tags.push("#" + a.tag);
+        }
+      });
+
+      window.appState.sales.unshift({
+        id: "sale_" + Date.now(),
+        date,
+        buyer,
+        headCount: chosenIds.length,
+        tags: tags.join(", "),
+        weight,
+        gross: gross.toFixed(2),
+        fees: fees.toFixed(2),
+        net: net.toFixed(2)
+      });
+
+      closeModal("recordSaleModal");
+      persistState();
+      renderSalesAndLoss();
+    }
+
+    function populateDeathAnimalSelect() {
+      const active = window.appState.animals
+        .filter(a => a.status === "Active")
+        .sort(compareAnimalsByTailTag);
+      document.getElementById("deathAnimalSelect").innerHTML = active.map(a =>
+        `<option value="${a.id}">#${escapeHtml(a.tag)} — ${escapeHtml(a.type)} (${escapeHtml(a.pasture)})</option>`
+      ).join("");
+    }
+
+    function saveDeathLoss() {
+      const id = document.getElementById("deathAnimalSelect").value;
+      const date = document.getElementById("deathDate").value || todayStr();
+      const cause = document.getElementById("deathCause").value.trim();
+      const notes = document.getElementById("deathNotes").value.trim();
+
+      if (!id || !cause) return alert("Select an animal and enter the cause.");
+      const a = window.appState.animals.find(x => x.id === id);
+      if (a) {
+        a.status = "Deceased";
+        a.deathInfo = `${date} — ${cause}${notes ? " (" + notes + ")" : ""}`;
+      }
+
+      window.appState.deaths.unshift({
+        id: "dead_" + Date.now(),
+        tag: a ? a.tag : "?",
+        type: a ? a.type : "",
+        date,
+        cause,
+        notes
+      });
+
+      closeModal("deathLossModal");
+      persistState();
+      renderSalesAndLoss();
+    }
+
+    function renderSalesAndLoss() {
+      const totalNet = window.appState.sales.reduce((sum, s) => sum + parseFloat(s.net || 0), 0);
+      document.getElementById("salesSummary").textContent =
+        `Total Net Cattle Sales: $${totalNet.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+      document.getElementById("salesList").innerHTML = window.appState.sales.length
+        ? window.appState.sales.map(s => `
+            <div class="history-box">
+              <strong>${s.date} — ${escapeHtml(s.buyer)} (${s.headCount} head)</strong><br>
+              Tags: ${escapeHtml(s.tags)}<br>
+              Gross: $${s.gross} • Fees: $${s.fees} • <strong>Net: $${s.net}</strong>
+            </div>
+          `).join("")
+        : `<div style="font-size:13px;color:var(--muted);">No cattle sales recorded yet.</div>`;
+
+      document.getElementById("deathList").innerHTML = window.appState.deaths.length
+        ? window.appState.deaths.map(d => `
+            <div class="history-box" style="background:var(--danger-bg);">
+              <strong>${d.date} — Tag #${escapeHtml(d.tag)} (${escapeHtml(d.type)})</strong><br>
+              Cause: <strong>${escapeHtml(d.cause)}</strong> ${d.notes ? "• " + escapeHtml(d.notes) : ""}
+            </div>
+          `).join("")
+        : `<div style="font-size:13px;color:var(--muted);">No death losses recorded.</div>`;
+    }
+
+    /* ============================================================
+9. EXCEL CSV / JSON EXPORTS & IMPORTS
+       ============================================================ */
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function toCSV(rows) {
+      if (!rows.length) return "";
+      const headers = Object.keys(rows[0]);
+      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      return [headers.join(","), ...rows.map(r => headers.map(h => esc(r[h])).join(","))].join("
+");
+    }
+
+    function exportCSV(kind) {
+      let rows = [];
+      if (kind === "herd") rows = window.appState.animals;
+      if (kind === "health") rows = window.appState.healthLogs;
+      if (kind === "sales") rows = window.appState.sales;
+      if (kind === "deaths") rows = window.appState.deaths;
+      if (kind === "rollcalls") rows = window.appState.rollCallLogs;
+
+      if (!rows.length) return alert("No records available to export yet.");
+      downloadFile(`herdlog_${kind}_${todayStr()}.csv`, toCSV(rows), "text/csv;charset=utf-8;");
+    }
+
+    function exportJSON() {
+      downloadFile(`herdlog_backup_${todayStr()}.json`, JSON.stringify(window.appState, null, 2), "application/json");
+    }
+
+    function handleFileImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target.result;
+        if (file.name.endsWith(".json")) {
+          try {
+            const parsed = JSON.parse(text);
+            if (!parsed.animals) throw new Error("Invalid HerdLog backup file.");
+            window.appState = parsed;
+            persistState();
+            alert("Backup restored successfully!");
+          } catch (err) {
+            alert(err.message);
+          }
+        } else if (file.name.endsWith(".csv")) {
+          const lines = text.split(/
+?
+/).filter(Boolean);
+          if (lines.length < 2) return alert("CSV file is empty.");
+          const headers = lines[0].split(",").map(h => h.replace(/^"|"$/g, "").trim().toLowerCase());
+          let imported = 0;
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(",").map(c => c.replace(/^"|"$/g, "").trim());
+            const row = {};
+            headers.forEach((h, idx) => row[h] = cols[idx] || "");
+            const tag = row.tag || row["tag #"] || row["ear tag"] || row.id;
+            if (!tag) continue;
+            window.appState.animals.push({
+              id: "imp_" + Date.now() + "_" + i,
+              tag,
+              eid: row.eid || row["840 eid"] || "",
+              type: row.type || row.class || "Cow",
+              sex: row.sex || "Female",
+              pasture: row.pasture || row.location || "Home Place",
+              birthDate: row.birthdate || row["birth date"] || "",
+              dam: row.dam || "",
+              sire: row.sire || "",
+              status: "Active",
+              pregStatus: row.pregstatus || "",
+              dueDate: row.duedate || "",
+              notes: row.notes || ""
+            });
+            imported++;
+          }
+          window.appState.isSample = false;
+          persistState();
+          alert(`Imported ${imported} animals from CSV!`);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function copyRanchId() {
+      const rid = localStorage.getItem("herdlog_ranch_id") || "local-device";
+      navigator.clipboard?.writeText(rid);
+      alert("Ranch Sync ID copied: " + rid);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Boot app
+    initSession();
+  </script>
+</body>
+</html>
